@@ -29,9 +29,9 @@
  ],
  "counts": {
   "Role": 13,
-  "DocType": 2,
-  "Custom Field": 28,
-  "Property Setter": 30,
+  "DocType": 10,
+  "Custom Field": 29,
+  "Property Setter": 31,
   "Custom DocPerm": 14,
   "Workflow State": 4,
   "Workflow Action Master": 2,
@@ -975,6 +975,86 @@
    "disabled": null,
    "is_active": null,
    "origin": "C4Sky compatibility fix for native Delivery Note references"
+  },
+  {
+   "doctype": "DocType",
+   "name": "Inspection General Item",
+   "source_module": "C4Sky",
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "DocType",
+   "name": "Inspection Item",
+   "source_module": "C4Sky",
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "DocType",
+   "name": "Inspection Shutter Item",
+   "source_module": "C4Sky",
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "DocType",
+   "name": "Inspection Camera Item",
+   "source_module": "C4Sky",
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "DocType",
+   "name": "Inspection Cable Item",
+   "source_module": "C4Sky",
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "DocType",
+   "name": "Inspection Accessory Item",
+   "source_module": "C4Sky",
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "DocType",
+   "name": "Inspection Technician",
+   "source_module": "C4Sky",
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "DocType",
+   "name": "Inspection Report",
+   "source_module": "C4Sky",
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Installation Note-custom_insptype",
+   "source_module": "C4Sky",
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Note-custom_insptype-depends_on",
+   "source_module": "C4Sky",
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
   }
  ],
  "notes": [

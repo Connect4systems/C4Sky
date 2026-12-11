@@ -1,5 +1,390 @@
 [
  {
+  "doctype": "DocType",
+  "name": "Inspection General Item",
+  "module": "C4Sky",
+  "custom": 1,
+  "istable": 1,
+  "editable_grid": 0,
+  "permissions": [],
+  "fields": [
+   {
+    "fieldname": "item_type",
+    "label": "الصنف",
+    "fieldtype": "Select",
+    "reqd": 1,
+    "in_list_view": 1,
+    "columns": 4,
+    "options": "\nمعدات\nأعمال كهرباء\nأعمال ميكانيكا\nكابلات\nاكسسوارات\nأخرى"
+   },
+   {
+    "fieldname": "description",
+    "label": "وصف الصنف",
+    "fieldtype": "Data",
+    "reqd": 1,
+    "in_list_view": 1,
+    "columns": 4
+   },
+   {
+    "fieldname": "model",
+    "label": "النوع / الموديل",
+    "fieldtype": "Data"
+   },
+   {
+    "fieldname": "qty",
+    "label": "الكمية",
+    "fieldtype": "Float",
+    "non_negative": 1,
+    "reqd": 1,
+    "in_list_view": 1,
+    "columns": 2
+   },
+   {
+    "fieldname": "notes",
+    "label": "ملاحظات",
+    "fieldtype": "Small Text"
+   }
+  ]
+ },
+ {
+  "doctype": "DocType",
+  "name": "Inspection Item",
+  "module": "C4Sky",
+  "custom": 1,
+  "istable": 1,
+  "editable_grid": 0,
+  "fields": [
+   {
+    "fieldname": "item_type",
+    "label": "الصنف",
+    "fieldtype": "Select",
+    "options": "\nبوابة\nبار معدني\nكابلات CAT 6\nكابلات كهرباء\nريموت إضافي\nمواسير / خراطيم\nأخرى",
+    "reqd": 1,
+    "in_list_view": 1,
+    "columns": 4
+   },
+   {
+    "fieldname": "other_item",
+    "label": "صنف آخر",
+    "fieldtype": "Data",
+    "depends_on": "eval:doc.item_type == 'أخرى'",
+    "mandatory_depends_on": "eval:doc.item_type == 'أخرى'"
+   },
+   {
+    "fieldname": "model",
+    "label": "النوع / الموديل",
+    "fieldtype": "Data",
+    "in_list_view": 1,
+    "columns": 4
+   },
+   {
+    "fieldname": "qty",
+    "label": "الكمية",
+    "fieldtype": "Float",
+    "non_negative": 1,
+    "reqd": 1,
+    "in_list_view": 1,
+    "columns": 2
+   },
+   {
+    "fieldname": "execution_status",
+    "label": "حالة التنفيذ",
+    "fieldtype": "Select",
+    "options": "\nمطلوب\nمتوفر\nتم التنفيذ\nلم يتم التنفيذ\nغير مطلوب"
+   },
+   {
+    "fieldname": "notes",
+    "label": "ملاحظات",
+    "fieldtype": "Small Text"
+   }
+  ],
+  "permissions": []
+ },
+ {
+  "doctype": "DocType",
+  "name": "Inspection Shutter Item",
+  "module": "C4Sky",
+  "custom": 1,
+  "istable": 1,
+  "editable_grid": 0,
+  "fields": [
+   {
+    "fieldname": "item_type",
+    "label": "اسم الصنف",
+    "fieldtype": "Select",
+    "options": "\nشاتر\nموتور\nريموت\nأخرى",
+    "reqd": 1,
+    "in_list_view": 1,
+    "columns": 4
+   },
+   {
+    "fieldname": "other_item",
+    "label": "صنف آخر",
+    "fieldtype": "Data",
+    "depends_on": "eval:doc.item_type == 'أخرى'",
+    "mandatory_depends_on": "eval:doc.item_type == 'أخرى'"
+   },
+   {
+    "fieldname": "operation",
+    "label": "الصنف",
+    "fieldtype": "Select",
+    "options": "\nكهربائي\nيدوي\nأخرى"
+   },
+   {
+    "fieldname": "box_position",
+    "label": "توصيف العلبة",
+    "fieldtype": "Select",
+    "options": "\nخارجية\nداخلية"
+   },
+   {
+    "fieldname": "length",
+    "label": "الطول (سم)",
+    "fieldtype": "Float",
+    "non_negative": 1,
+    "in_list_view": 1,
+    "columns": 2
+   },
+   {
+    "fieldname": "width",
+    "label": "العرض (سم)",
+    "fieldtype": "Float",
+    "non_negative": 1,
+    "in_list_view": 1,
+    "columns": 2
+   },
+   {
+    "fieldname": "sheet_type",
+    "label": "نوع الورق",
+    "fieldtype": "Select",
+    "options": "\nعادي 5.5\nزركونيوم\nأخرى"
+   },
+   {
+    "fieldname": "color",
+    "label": "اللون",
+    "fieldtype": "Select",
+    "options": "\nأبيض\nأسود\nرمادي\nبيج\nبني\nأخرى"
+   },
+   {
+    "fieldname": "other_color",
+    "label": "لون آخر",
+    "fieldtype": "Data",
+    "depends_on": "eval:doc.color == 'أخرى'",
+    "mandatory_depends_on": "eval:doc.color == 'أخرى'"
+   },
+   {
+    "fieldname": "seating_details",
+    "label": "جلسات",
+    "fieldtype": "Small Text"
+   },
+   {
+    "fieldname": "qty",
+    "label": "الكمية",
+    "fieldtype": "Float",
+    "non_negative": 1,
+    "reqd": 1,
+    "in_list_view": 1,
+    "columns": 2
+   },
+   {
+    "fieldname": "notes",
+    "label": "ملاحظات",
+    "fieldtype": "Small Text"
+   }
+  ],
+  "permissions": []
+ },
+ {
+  "doctype": "DocType",
+  "name": "Inspection Camera Item",
+  "module": "C4Sky",
+  "custom": 1,
+  "istable": 1,
+  "editable_grid": 0,
+  "fields": [
+   {
+    "fieldname": "camera_type",
+    "label": "نوع الكاميرا",
+    "fieldtype": "Select",
+    "options": "\nHD\nIP",
+    "reqd": 1,
+    "in_list_view": 1,
+    "columns": 3
+   },
+   {
+    "fieldname": "location",
+    "label": "مكان التركيب",
+    "fieldtype": "Select",
+    "options": "\nداخلي\nخارجي",
+    "reqd": 1,
+    "in_list_view": 1,
+    "columns": 3
+   },
+   {
+    "fieldname": "qty",
+    "label": "الكمية",
+    "fieldtype": "Float",
+    "non_negative": 1,
+    "reqd": 1,
+    "in_list_view": 1,
+    "columns": 2
+   },
+   {
+    "fieldname": "model",
+    "label": "النوع / الموديل",
+    "fieldtype": "Data"
+   },
+   {
+    "fieldname": "notes",
+    "label": "ملاحظات",
+    "fieldtype": "Small Text"
+   }
+  ],
+  "permissions": []
+ },
+ {
+  "doctype": "DocType",
+  "name": "Inspection Cable Item",
+  "module": "C4Sky",
+  "custom": 1,
+  "istable": 1,
+  "editable_grid": 0,
+  "fields": [
+   {
+    "fieldname": "cable_type",
+    "label": "نوع الكابلات",
+    "fieldtype": "Select",
+    "options": "\nشيلد وباور\nكابلات نت\nكابلات كهرباء\nأخرى",
+    "reqd": 1,
+    "in_list_view": 1,
+    "columns": 4
+   },
+   {
+    "fieldname": "other_cable",
+    "label": "نوع آخر",
+    "fieldtype": "Data",
+    "depends_on": "eval:doc.cable_type == 'أخرى'",
+    "mandatory_depends_on": "eval:doc.cable_type == 'أخرى'"
+   },
+   {
+    "fieldname": "unit",
+    "label": "الوحدة",
+    "fieldtype": "Select",
+    "options": "\nمتر\nلفة",
+    "reqd": 1,
+    "in_list_view": 1,
+    "columns": 2
+   },
+   {
+    "fieldname": "qty",
+    "label": "الكمية",
+    "fieldtype": "Float",
+    "non_negative": 1,
+    "reqd": 1,
+    "in_list_view": 1,
+    "columns": 2
+   },
+   {
+    "fieldname": "specification",
+    "label": "النوع / المواصفات",
+    "fieldtype": "Data"
+   },
+   {
+    "fieldname": "notes",
+    "label": "ملاحظات",
+    "fieldtype": "Small Text"
+   }
+  ],
+  "permissions": []
+ },
+ {
+  "doctype": "DocType",
+  "name": "Inspection Accessory Item",
+  "module": "C4Sky",
+  "custom": 1,
+  "istable": 1,
+  "editable_grid": 0,
+  "fields": [
+   {
+    "fieldname": "accessory_type",
+    "label": "الاكسسوار",
+    "fieldtype": "Select",
+    "options": "\nمواسير\nدكت\nفليكسيبل حراري\nبواطات\nحامل كاميرا\nأخرى",
+    "reqd": 1,
+    "in_list_view": 1,
+    "columns": 4
+   },
+   {
+    "fieldname": "other_accessory",
+    "label": "اكسسوار آخر",
+    "fieldtype": "Data",
+    "depends_on": "eval:doc.accessory_type == 'أخرى'",
+    "mandatory_depends_on": "eval:doc.accessory_type == 'أخرى'"
+   },
+   {
+    "fieldname": "size",
+    "label": "المقاس",
+    "fieldtype": "Data",
+    "in_list_view": 1,
+    "columns": 3
+   },
+   {
+    "fieldname": "qty",
+    "label": "الكمية",
+    "fieldtype": "Float",
+    "non_negative": 1,
+    "reqd": 1,
+    "in_list_view": 1,
+    "columns": 2
+   },
+   {
+    "fieldname": "notes",
+    "label": "ملاحظات",
+    "fieldtype": "Small Text"
+   }
+  ],
+  "permissions": []
+ },
+ {
+  "doctype": "DocType",
+  "name": "Inspection Technician",
+  "module": "C4Sky",
+  "custom": 1,
+  "istable": 1,
+  "editable_grid": 0,
+  "fields": [
+   {
+    "fieldname": "employee",
+    "label": "الفني",
+    "fieldtype": "Link",
+    "options": "Employee",
+    "in_list_view": 1,
+    "columns": 4
+   },
+   {
+    "fieldname": "employee_name",
+    "label": "اسم الفني",
+    "fieldtype": "Data",
+    "fetch_from": "employee.employee_name",
+    "read_only": 1,
+    "in_list_view": 1,
+    "columns": 4
+   },
+   {
+    "fieldname": "signature",
+    "label": "توقيع الفني",
+    "fieldtype": "Signature"
+   },
+   {
+    "fieldname": "incentive",
+    "label": "الحافز",
+    "fieldtype": "Currency",
+    "options": "currency",
+    "non_negative": 1
+   }
+  ],
+  "permissions": []
+ },
+ {
   "name": "Customer Satisfaction Report",
   "modified": "2024-06-29 15:11:03.953530",
   "docstatus": 0,
@@ -3556,6 +3941,300 @@
     "link_filters": null,
     "show_on_timeline": 0,
     "placeholder": null
+   }
+  ]
+ },
+ {
+  "doctype": "DocType",
+  "name": "Inspection Report",
+  "module": "C4Sky",
+  "custom": 1,
+  "istable": 0,
+  "autoname": "INSP-.YYYY.-.#####",
+  "title_field": "customer_name",
+  "track_changes": 1,
+  "allow_rename": 0,
+  "sort_field": "modified",
+  "sort_order": "DESC",
+  "fields": [
+   {
+    "fieldname": "installation_note",
+    "label": "Installation Note",
+    "fieldtype": "Link",
+    "options": "Installation Note",
+    "reqd": 1,
+    "in_list_view": 1,
+    "no_copy": 1,
+    "read_only_depends_on": "eval:!doc.__islocal"
+   },
+   {
+    "fieldname": "inspection_type",
+    "label": "نوع المعاينة",
+    "fieldtype": "Select",
+    "options": "\nبوابات\nانظمة مراقبة\nشاتر\nاخري",
+    "read_only": 1,
+    "in_list_view": 1
+   },
+   {
+    "fieldname": "inspection_date",
+    "label": "تاريخ المعاينة",
+    "fieldtype": "Date",
+    "default": "Today",
+    "reqd": 1,
+    "in_list_view": 1
+   },
+   {
+    "fieldname": "status",
+    "label": "حالة المعاينة",
+    "fieldtype": "Select",
+    "options": "\nمسودة\nقيد المعاينة\nمكتملة",
+    "default": "مسودة",
+    "reqd": 1
+   },
+   {
+    "fieldname": "customer_section",
+    "label": "بيانات العميل",
+    "fieldtype": "Section Break"
+   },
+   {
+    "fieldname": "customer",
+    "label": "العميل",
+    "fieldtype": "Link",
+    "options": "Customer",
+    "read_only": 1
+   },
+   {
+    "fieldname": "customer_name",
+    "label": "اسم العميل",
+    "fieldtype": "Data",
+    "read_only": 1
+   },
+   {
+    "fieldname": "mobile",
+    "label": "رقم الموبيل",
+    "fieldtype": "Data",
+    "options": "Phone",
+    "read_only": 1
+   },
+   {
+    "fieldname": "customer_address",
+    "label": "عنوان العميل",
+    "fieldtype": "Link",
+    "options": "Address",
+    "read_only": 1
+   },
+   {
+    "fieldname": "address_display",
+    "label": "العنوان",
+    "fieldtype": "Small Text",
+    "read_only": 1
+   },
+   {
+    "fieldname": "company",
+    "label": "الشركة",
+    "fieldtype": "Link",
+    "options": "Company",
+    "read_only": 1
+   },
+   {
+    "fieldname": "currency",
+    "label": "العملة",
+    "fieldtype": "Link",
+    "options": "Currency",
+    "fetch_from": "company.default_currency",
+    "read_only": 1,
+    "hidden": 1
+   },
+   {
+    "fieldname": "gate_items_section",
+    "label": "الأصناف المطلوبة للبوابات",
+    "fieldtype": "Section Break",
+    "depends_on": "eval:doc.inspection_type == 'بوابات'"
+   },
+   {
+    "fieldname": "gate_items",
+    "label": "الأصناف المطلوبة للبوابات",
+    "fieldtype": "Table",
+    "options": "Inspection Item",
+    "depends_on": "eval:doc.inspection_type == 'بوابات'"
+   },
+   {
+    "fieldname": "shutter_items_section",
+    "label": "معاينة الشاتر",
+    "fieldtype": "Section Break",
+    "depends_on": "eval:doc.inspection_type == 'شاتر'"
+   },
+   {
+    "fieldname": "shutter_items",
+    "label": "معاينة الشاتر",
+    "fieldtype": "Table",
+    "options": "Inspection Shutter Item",
+    "depends_on": "eval:doc.inspection_type == 'شاتر'"
+   },
+   {
+    "fieldname": "camera_items_section",
+    "label": "الكاميرات",
+    "fieldtype": "Section Break",
+    "depends_on": "eval:doc.inspection_type == 'انظمة مراقبة'"
+   },
+   {
+    "fieldname": "recorder_type",
+    "label": "نوع الجهاز",
+    "fieldtype": "Select",
+    "options": "\nDVR\nNVR\nغير مطلوب"
+   },
+   {
+    "fieldname": "recorder_qty",
+    "label": "عدد الأجهزة",
+    "fieldtype": "Int",
+    "non_negative": 1
+   },
+   {
+    "fieldname": "network_provider",
+    "label": "مد الشبكة",
+    "fieldtype": "Select",
+    "options": "\nمن خلال العميل\nمن خلال الشركة"
+   },
+   {
+    "fieldname": "camera_items",
+    "label": "الكاميرات",
+    "fieldtype": "Table",
+    "options": "Inspection Camera Item",
+    "depends_on": "eval:doc.inspection_type == 'انظمة مراقبة'"
+   },
+   {
+    "fieldname": "cable_items_section",
+    "label": "الكابلات",
+    "fieldtype": "Section Break",
+    "depends_on": "eval:doc.inspection_type == 'انظمة مراقبة'"
+   },
+   {
+    "fieldname": "cable_items",
+    "label": "الكابلات",
+    "fieldtype": "Table",
+    "options": "Inspection Cable Item",
+    "depends_on": "eval:doc.inspection_type == 'انظمة مراقبة'"
+   },
+   {
+    "fieldname": "accessory_items_section",
+    "label": "الاكسسوارات",
+    "fieldtype": "Section Break",
+    "depends_on": "eval:doc.inspection_type == 'انظمة مراقبة'"
+   },
+   {
+    "fieldname": "accessory_items",
+    "label": "الاكسسوارات",
+    "fieldtype": "Table",
+    "options": "Inspection Accessory Item",
+    "depends_on": "eval:doc.inspection_type == 'انظمة مراقبة'"
+   },
+   {
+    "fieldname": "general_items_section",
+    "label": "أصناف المعاينة",
+    "fieldtype": "Section Break",
+    "depends_on": "eval:doc.inspection_type == 'اخري'"
+   },
+   {
+    "fieldname": "general_items",
+    "label": "أصناف المعاينة",
+    "fieldtype": "Table",
+    "options": "Inspection General Item",
+    "depends_on": "eval:doc.inspection_type == 'اخري'"
+   },
+   {
+    "fieldname": "visit_section",
+    "label": "أوقات الزيارة",
+    "fieldtype": "Section Break"
+   },
+   {
+    "fieldname": "departure_time",
+    "label": "وقت التحرك من الشركة",
+    "fieldtype": "Time"
+   },
+   {
+    "fieldname": "arrival_time",
+    "label": "وقت الوصول للعمل",
+    "fieldtype": "Time"
+   },
+   {
+    "fieldname": "completion_time",
+    "label": "وقت الانتهاء من العمل",
+    "fieldtype": "Time"
+   },
+   {
+    "fieldname": "notes_section",
+    "label": "الملاحظات والتوقيعات",
+    "fieldtype": "Section Break"
+   },
+   {
+    "fieldname": "notes",
+    "label": "ملاحظات",
+    "fieldtype": "Small Text"
+   },
+   {
+    "fieldname": "technicians",
+    "label": "الفنيون",
+    "fieldtype": "Table",
+    "options": "Inspection Technician"
+   },
+   {
+    "fieldname": "manager",
+    "label": "مدير التركيبات",
+    "fieldtype": "Link",
+    "options": "Employee"
+   },
+   {
+    "fieldname": "manager_signature",
+    "label": "توقيع مدير التركيبات",
+    "fieldtype": "Signature"
+   },
+   {
+    "fieldname": "customer_signature",
+    "label": "توقيع استلام العميل",
+    "fieldtype": "Signature"
+   }
+  ],
+  "permissions": [
+   {
+    "role": "Installation User",
+    "read": 1,
+    "write": 1,
+    "create": 1,
+    "print": 1,
+    "report": 1,
+    "if_owner": 1
+   },
+   {
+    "role": "Installation Manager",
+    "read": 1,
+    "write": 1,
+    "create": 1,
+    "print": 1,
+    "report": 1
+   },
+   {
+    "role": "System Manager",
+    "read": 1,
+    "write": 1,
+    "create": 1,
+    "print": 1,
+    "report": 1
+   },
+   {
+    "role": "Accounts User",
+    "read": 1,
+    "write": 1,
+    "create": 1,
+    "print": 1,
+    "report": 1
+   },
+   {
+    "role": "Operation",
+    "read": 1,
+    "write": 1,
+    "create": 1,
+    "print": 1,
+    "report": 1
    }
   ]
  }

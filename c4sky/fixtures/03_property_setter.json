@@ -1,5 +1,18 @@
 [
  {
+  "name": "Installation Note-custom_insptype-depends_on",
+  "docstatus": 0,
+  "is_system_generated": 0,
+  "doctype_or_field": "DocField",
+  "doc_type": "Installation Note",
+  "field_name": "custom_insptype",
+  "module": "C4Sky",
+  "property": "depends_on",
+  "property_type": "Data",
+  "value": "eval:doc.order_type == 'معاينة'",
+  "doctype": "Property Setter"
+ },
+ {
   "name": "Installation Note Item-description-in_list_view",
   "modified": "2026-11-11 00:43:29.191087",
   "docstatus": 0,
@@ -299,7 +312,7 @@
   "module": "C4Sky",
   "property": "field_order",
   "property_type": "Data",
-  "value": "[\"workflow_state\", \"installation_note\", \"column_break0\", \"naming_series\", \"customer\", \"customer_address\", \"contact_person\", \"customer_name\", \"address_display\", \"contact_display\", \"contact_mobile\", \"contact_email\", \"territory\", \"customer_group\", \"column_break1\", \"installation_done\", \"sales_order\", \"delivery_note\", \"inst_date\", \"inst_time\", \"duration\", \"order_type\", \"status\", \"company\", \"amended_from\", \"remarks\", \"item_details\", \"items\", \"section_break_23\", \"total_qty\", \"column_break_27\", \"total_amount\", \"installation_team\", \"installation_team_table\", \"paid\"]",
+  "value": "[\"workflow_state\", \"installation_note\", \"column_break0\", \"naming_series\", \"customer\", \"mobile\", \"customer_address\", \"contact_person\", \"customer_name\", \"address_display\", \"contact_display\", \"contact_mobile\", \"contact_email\", \"territory\", \"customer_group\", \"column_break1\", \"installation_done\", \"sales_order\", \"delivery_note\", \"inst_date\", \"inst_time\", \"duration\", \"order_type\", \"custom_insptype\", \"status\", \"company\", \"amended_from\", \"remarks\", \"item_details\", \"items\", \"section_break_23\", \"total_qty\", \"column_break_27\", \"total_amount\", \"installation_team\", \"installation_team_table\", \"paid\"]",
   "default_value": null,
   "doctype": "Property Setter"
  },

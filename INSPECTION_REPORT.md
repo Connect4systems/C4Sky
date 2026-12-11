@@ -1,0 +1,53 @@
+# Inspection Report
+
+Installation Notes with Order Type `معاينة` expose **Create → Inspection Report**.
+Notes with Order Type `تركيبات` or `صيانة` expose **Create → Installation Report**.
+The note must be saved and not cancelled. Users must have create permission for
+the target report. Save rules also enforce the source note's order type and read
+permission, including reports created directly or through the API.
+
+Inspection Report fetches the customer, customer name, mobile from
+`Customer.رقم_الموبيل`, address and company. Its read-only inspection type comes
+from `Installation Note.custom_insptype`. Select the inspection type on the note
+before creating the report. A saved inspection cannot switch source notes or
+inspection types; create another report to preserve the existing inspection.
+
+## Template mapping
+
+| Inspection type | Source | Fields |
+| --- | --- | --- |
+| بوابات | تقرير عمل بوابة.xlsx and محضر لعمل معاينااات 2024.pdf | Item, type/model, quantity, execution status, notes |
+| انظمة مراقبة | معاينة كاميرات.pdf | HD/IP cameras, indoor/outdoor, quantities, DVR/NVR, network responsibility, cable type/unit/quantity, accessory type/size/quantity |
+| شاتر | معاينة شاتر.pdf | Item, operation, internal/external box, length/width in cm, sheet type, color, جلسات, quantity, notes |
+| اخري | محضر لعمل معاينااات 2024.pdf | General category, item description, type/model, quantity, notes |
+
+Visit times, technician signatures/incentives, manager signature and customer
+receipt signature follow the common fields in the supplied forms. Multiple
+technicians can be entered instead of limiting the form to four signature slots.
+The ambiguous `جلسات` label is retained as free text pending a precise definition.
+Models, sizes and unusual specifications stay free text. Dropdowns include other
+choices and accompanying details where applicable; suggested colors, operation
+types and general categories can be adjusted through Customize Form.
+
+Each table shows a small set of summary columns. Inline grid editing is disabled
+so technicians open a row to edit its fields together on a mobile device. Only
+tables for the selected inspection type are shown. Saving rows belonging to a
+different type is rejected, as are negative quantities, dimensions and incentives.
+
+Installation Users can create and edit their own inspections. Installation
+Managers, Operation, Accounts Users and System Managers can create and edit
+inspections. Existing Installation Report permissions remain unchanged.
+
+## Validation and deployment
+
+Run the Python checks with `python -m unittest discover -s c4sky/tests` and the
+client behavior checks with `node c4sky/tests/test_report_actions.js`.
+
+This change is prepared locally. On an isolated Frappe 15 site, run
+`bench --site <site> migrate` and `bench build --app c4sky`, then clear the site
+cache. Numbered fixtures create the inspection DocTypes and selector; app hooks
+provide client scripts and server validation. Verify all four inspection types
+using an installer account on an actual phone, including row editing and
+signatures, before production deployment. Existing reports remain readable;
+saving an Installation Report now requires a linked installation/maintenance
+note, so legacy reports with another or missing order type need source correction.

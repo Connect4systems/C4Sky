@@ -1507,5 +1507,17 @@
   "width": null,
   "columns": 0,
   "doctype": "Custom Field"
+ },
+ {
+  "doctype": "Custom Field",
+  "name": "Installation Note-custom_insptype",
+  "dt": "Installation Note",
+  "module": "C4Sky",
+  "label": "نوع المعاينة",
+  "fieldname": "custom_insptype",
+  "fieldtype": "Select",
+  "options": "\nبوابات\nانظمة مراقبة\nشاتر\nاخري",
+  "insert_after": "order_type",
+  "depends_on": "eval:doc.order_type == 'معاينة'"
  }
 ]
