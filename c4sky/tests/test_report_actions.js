@@ -3,23 +3,33 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const rowsByName = new Map();
 
 function environment(filename) {
 	const handlers = {};
 	const calls = [];
 	const messages = [];
+	const mapped = [];
 	const context = {
 		__: (value) => value,
 		frappe: {
 			ui: { form: { on: (doctype, events) => { handlers[doctype] = events; } } },
 			after_ajax: (callback) => callback(),
-			model: { can_create: () => true },
+			model: {
+				can_create: () => true,
+				open_mapped_doc: (options) => mapped.push(options),
+				set_value: async (doctype, name, values) => Object.assign(rowsByName.get(name), values),
+			},
+			call: async ({ args }) => ({ message: {
+				item_code: { "صيانة": "Maint1", "تركيبات": "S1" }[args.order_type],
+				item_name: "Service", description: "Service description",
+			} }),
 			new_doc: (...args) => calls.push(args),
 			msgprint: (message) => messages.push(message),
 		},
 	};
 	vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../public/js", filename), "utf8"), context);
-	return { handlers, calls, messages, context };
+	return { handlers, calls, messages, mapped, context };
 }
 
 function form(order_type, overrides = {}) {
@@ -30,6 +40,14 @@ function form(order_type, overrides = {}) {
 		dirty: false,
 		is_new() { return this.new_record; },
 		is_dirty() { return this.dirty; },
+		toggle_reqd(field, required) { this.items_required = required; },
+		refresh_field() {},
+		add_child(field, values) {
+			const row = { doctype: "Installation Note Item", name: `row-${rowsByName.size}`, ...values };
+			(this.doc[field] ||= []).push(row);
+			rowsByName.set(row.name, row);
+			return row;
+		},
 		toggle_display(field, show) { this.visible = show; },
 		remove_custom_button(label) { buttons.delete(label); },
 		add_custom_button(label, callback) { buttons.set(label, callback); },
@@ -44,6 +62,23 @@ function form(order_type, overrides = {}) {
 async function main() {
 	const legacy = JSON.parse(fs.readFileSync(path.join(__dirname, "../fixtures/08_client_script.json"), "utf8"));
 	for (const script of legacy) new vm.Script(script.script, { filename: script.name });
+	for (const script of legacy) {
+		const validators = [];
+		const { frm: emptyInspection } = form("معاينة");
+		vm.runInNewContext(script.script, {
+			frappe: { ui: { form: { on(doctype, events, callback) {
+				if (doctype !== "Installation Note") return;
+				if (events === "validate") validators.push(callback);
+				else if (events.validate) validators.push(events.validate);
+			} } } },
+			$: { each: (rows, callback) => rows.forEach((row, index) => callback(index, row)) },
+			locals: { "Installation Note": { "INS-001": emptyInspection.doc } },
+			refresh_field() {},
+		});
+		for (const validate of validators) validate(emptyInspection, "Installation Note", "INS-001");
+		assert.equal(emptyInspection.doc.total_qty, 0);
+		assert.equal(emptyInspection.doc.total_amount, 0);
+	}
 	const env = environment("installation_note.js");
 	const events = env.handlers["Installation Note"];
 	for (const [order, expected] of [
@@ -57,14 +92,20 @@ async function main() {
 		assert.equal(frm.visible, order === "معاينة");
 		if (expected) {
 			buttons.get(expected)();
-			assert.equal(env.calls.at(-1)[0], expected);
-			assert.equal(env.calls.at(-1)[1].installation_note, "INS-001");
+			if (order === "معاينة") {
+				assert.equal(env.mapped.at(-1).method, "c4sky.inspection.make_inspection_report");
+				assert.equal(env.mapped.at(-1).frm.doc.name, "INS-001");
+			} else {
+				assert.equal(env.calls.at(-1)[0], expected);
+				assert.equal(env.calls.at(-1)[1].installation_note, "INS-001");
+			}
 		}
+		assert.equal(frm.items_required, order !== "معاينة");
 	}
 	const { frm, buttons } = form("معاينة");
 	events.refresh(frm);
 	frm.doc.order_type = "صيانة";
-	events.order_type(frm);
+	await events.order_type(frm);
 	assert.deepEqual([...buttons.keys()], ["Installation Report"]);
 	frm.dirty = true;
 	const before = env.calls.length;
@@ -79,6 +120,29 @@ async function main() {
 	frm.new_record = true;
 	events.refresh(frm);
 	assert.equal(buttons.size, 0);
+
+	// Defaults switch with order type, without duplicates or replacing linked source rows.
+	const { frm: note } = form("صيانة");
+	await events.order_type(note);
+	assert.equal(note.doc.items.length, 1);
+	assert.equal(note.doc.items[0].item_code, "Maint1");
+	assert.equal(note.doc.items[0].qty, 1);
+	await events.order_type(note);
+	assert.equal(note.doc.items.length, 1);
+	note.doc.order_type = "تركيبات";
+	await events.order_type(note);
+	assert.equal(note.doc.items.length, 1);
+	assert.equal(note.doc.items[0].item_code, "S1");
+	note.doc.items[0].sales_order_item = "SO-ROW-1";
+	note.doc.order_type = "صيانة";
+	await events.order_type(note);
+	assert.equal(note.doc.items.length, 2);
+	assert.equal(note.doc.items[0].item_code, "S1");
+	assert.equal(note.doc.items[1].item_code, "Maint1");
+	const { frm: survey } = form("معاينة");
+	await events.order_type(survey);
+	assert.equal(survey.items_required, false);
+	assert.equal(survey.doc.items, undefined);
 	frm.new_record = false;
 	frm.doc.docstatus = 2;
 	events.refresh(frm);

@@ -249,8 +249,13 @@ app_license = "mit"
 required_apps = ["erpnext", "hrms"]
 doc_events = {
     "Sales Order": {"on_submit": "c4sky.installation.on_sales_order_submit"},
+    "Installation Note": {"before_validate": "c4sky.installation.prepare_order_type_items"},
     "Inspection Report": {"before_validate": "c4sky.inspection.validate_inspection_report"},
     "Installation Report": {"validate": "c4sky.inspection.validate_installation_report"},
+}
+
+override_doctype_class = {
+    "Installation Note": "c4sky.overrides.installation_note.C4SkyInstallationNote",
 }
 
 doctype_js = {

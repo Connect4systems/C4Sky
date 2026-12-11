@@ -6,6 +6,19 @@ The note must be saved and not cancelled. Users must have create permission for
 the target report. Save rules also enforce the source note's order type and read
 permission, including reports created directly or through the API.
 
+Selecting `صيانة` adds Item `Maint1`; selecting `تركيبات` adds Item `S1`, with
+quantity 1 for a new service row. Switching between these types reuses an
+unlinked service row. Other items and rows linked to sales/delivery documents or
+serial numbers are preserved. Saving applies the same defaults for API-created
+notes and recalculates quantities and amounts. New service rows start with rate
+0; existing quantities and rates are retained when switching service codes.
+
+Items are optional for `معاينة`. A narrow Installation Note controller override
+skips only ERPNext's empty-table check for that order type. Other standard
+validations remain active, and any item rows supplied must still be valid.
+Creating an inspection uses a mapped document so its Installation Note link,
+inspection type and customer details are populated before opening the form.
+
 Inspection Report fetches the customer, customer name, mobile from
 `Customer.رقم_الموبيل`, address and company. Its read-only inspection type comes
 from `Installation Note.custom_insptype`. Select the inspection type on the note

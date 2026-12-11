@@ -36,6 +36,16 @@ def get_inspection_details(installation_note):
 	return inspection_details(note)
 
 
+@frappe.whitelist()
+def make_inspection_report(source_name, target_doc=None):
+	"""Return an unsaved report with the source link and details already populated."""
+	note = get_source(source_name, "Inspection Report")
+	report = frappe.new_doc("Inspection Report")
+	report.check_permission("create")
+	report.update({"installation_note": note.name, **inspection_details(note)})
+	return report
+
+
 def inspection_details(note):
 	return {
 		"inspection_type": note.get("custom_insptype"),

@@ -31,7 +31,7 @@
   "Role": 13,
   "DocType": 10,
   "Custom Field": 29,
-  "Property Setter": 31,
+  "Property Setter": 33,
   "Custom DocPerm": 14,
   "Workflow State": 4,
   "Workflow Action Master": 2,
@@ -47,6 +47,22 @@
   "Workspace": 2
  },
  "records": [
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Note-items-reqd",
+   "source_module": "C4Sky",
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Note-items-mandatory_depends_on",
+   "source_module": "C4Sky",
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
   {
    "doctype": "Client Script",
    "name": "Installation Note-Form",

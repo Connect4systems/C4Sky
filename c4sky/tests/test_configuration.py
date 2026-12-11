@@ -70,6 +70,12 @@ class TestInstallationConfiguration(unittest.TestCase):
 		self.assertIn(("Print Format", "Install"), self.by_key)
 		self.assertIn(("Client Script", "installation Note 2024"), self.by_key)
 
+	def test_inspection_items_are_conditionally_required(self):
+		optional = self.by_key["Property Setter", "Installation Note-items-reqd"]
+		conditional = self.by_key["Property Setter", "Installation Note-items-mandatory_depends_on"]
+		self.assertEqual(optional["value"], "0")
+		self.assertEqual(conditional["value"], "eval:doc.order_type != 'معاينة'")
+
 	def test_only_configuration_is_packaged(self):
 		allowed = {
 			"Role",

@@ -92,6 +92,17 @@ class TestInspectionLogic(unittest.TestCase):
 		self.assertEqual(doc["address_display"], "Site address")
 		self.frappe.db.get_value.assert_called_with("Customer", "CUST-001", "رقم_الموبيل")
 
+	def test_mapped_inspection_report_contains_source_and_details(self):
+		report = Record(check_permission=Mock())
+		self.frappe.new_doc = Mock(return_value=report)
+		result = self.module.make_inspection_report("INS-001")
+		self.assertIs(result, report)
+		self.assertEqual(result["installation_note"], "INS-001")
+		self.assertEqual(result["inspection_type"], "بوابات")
+		self.assertEqual(result["customer"], "CUST-001")
+		self.assertEqual(result["mobile"], "01012345678")
+		report.check_permission.assert_called_once_with("create")
+
 	def test_every_inspection_table_matches_its_type(self):
 		for table, allowed_type in self.module.TABLE_TYPES.items():
 			for inspection_type in self.module.INSPECTION_TYPES:
