@@ -1,4 +1,7 @@
 frappe.ui.form.on("Inspection Report", {
+	refresh(frm) {
+		frm.set_df_property("status", "read_only", !frappe.user.has_role("Installation Manager") || frm.doc.docstatus !== 0);
+	},
 	setup(frm) {
 		frm.set_query("installation_note", () => ({
 			filters: { order_type: "معاينة", docstatus: ["!=", 2] },

@@ -98,6 +98,11 @@ A corrected timestamp does not invent a GPS capture. Clearing an event that
 already has an original GPS capture does not allow a second physical capture;
 an Installation Manager must correct its effective timestamp.
 
+System Managers may delete Report Visit Log records using the standard Delete
+action. Other roles cannot delete them. This removes the stored GPS event without
+resetting Installation Report effective timestamps or hour totals. Installation
+Visit Correction records remain protected against deletion.
+
 Manage > Set Report Status can override the overall status with a reason. This
 sets Manual Status Override and persists through subsequent captures. Choosing
 Automatic restores calculation from technician statuses. Report status overrides

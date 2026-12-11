@@ -259,6 +259,8 @@ doc_events = {
             "c4sky.inspection.validate_inspection_report",
             "c4sky.report_visits.preserve_legacy_times",
         ],
+        "validate": "c4sky.inspection.validate_inspection_status",
+        "before_submit": "c4sky.inspection.submit_inspection_report",
     },
     "Installation Report": {
         "before_validate": "c4sky.report_visits.preserve_legacy_times",
@@ -278,7 +280,7 @@ doc_events = {
         "before_insert": "c4sky.report_visits.protect_visit_log",
         "validate": "c4sky.report_visits.protect_visit_log",
         "before_rename": "c4sky.report_visits.protect_visit_log",
-        "on_trash": "c4sky.report_visits.protect_visit_log",
+        "on_trash": "c4sky.report_visits.allow_visit_log_delete",
     },
     "Installation Visit Correction": {
         "before_insert": "c4sky.report_visits.protect_visit_log",

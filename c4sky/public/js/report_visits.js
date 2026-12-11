@@ -84,8 +84,7 @@ frappe.provide("c4sky.report_visits");
 				freeze_message: __("جاري تسجيل الوقت والموقع..."),
 			});
 			if (frm.doc.name === report_name) {
-				if (frm.doctype === "Installation Report") await frm.reload_doc();
-				else await refresh(frm);
+				await frm.reload_doc();
 			}
 		} catch (error) {
 			if (error.message) frappe.msgprint(escape(error.message));

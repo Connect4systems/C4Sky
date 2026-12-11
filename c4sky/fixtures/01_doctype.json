@@ -4032,9 +4032,11 @@
     "fieldname": "status",
     "label": "حالة المعاينة",
     "fieldtype": "Select",
-    "options": "\nمسودة\nقيد المعاينة\nمكتملة",
-    "default": "مسودة",
-    "reqd": 1
+    "options": "Draft\nOrdered\nOn Way\nIn Progress\nFinished\nSubmitted\nمسودة\nقيد المعاينة\nمكتملة",
+    "default": "Draft",
+    "reqd": 1,
+    "in_list_view": 1,
+    "in_standard_filter": 1
    },
    {
     "fieldname": "customer_section",
@@ -4268,7 +4270,8 @@
     "create": 1,
     "print": 1,
     "report": 1,
-    "delete": 1
+    "delete": 1,
+    "submit": 1
    },
    {
     "role": "System Manager",
@@ -4294,7 +4297,8 @@
     "print": 1,
     "report": 1
    }
-  ]
+  ],
+  "is_submittable": 1
  },
  {
   "doctype": "DocType",
@@ -4406,7 +4410,8 @@
    {
     "role": "System Manager",
     "read": 1,
-    "report": 1
+    "report": 1,
+    "delete": 1
    },
    {
     "role": "Installation Manager",

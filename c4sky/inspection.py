@@ -88,3 +88,32 @@ def validate_inspection_report(doc, method=None):
 def validate_installation_report(doc, method=None):
 	note = get_source(doc.get("installation_note"), "Installation Report")
 	doc.company = note.get("company")
+
+
+def validate_inspection_status(doc, method=None):
+	"""Only Installation Managers control the inspection's operational status."""
+	legacy = {"مسودة": "Draft", "قيد المعاينة": "In Progress", "مكتملة": "Finished"}
+	previous = doc.get_doc_before_save()
+	status = legacy.get(doc.get("status"), doc.get("status")) or "Draft"
+	old_status = (legacy.get(previous.get("status"), previous.get("status")) if previous else None) or "Draft"
+	if status not in ("Draft", "Ordered", "On Way", "In Progress", "Finished", "Submitted"):
+		frappe.throw(_("Invalid inspection status."))
+	if status != old_status and "Installation Manager" not in frappe.get_roles():
+		frappe.throw(
+			_("Only an Installation Manager can change the inspection status."), frappe.PermissionError
+		)
+	if status == "Submitted" and (not previous or previous.get("docstatus") != 1):
+		frappe.throw(_("Use Submit after the inspection is Finished."))
+	if old_status == "Draft" and status in ("On Way", "In Progress", "Finished"):
+		frappe.throw(_("Set the inspection to Ordered and save before starting or finishing it."))
+	doc.update({"status": status})
+
+
+def submit_inspection_report(doc, method=None):
+	if "Installation Manager" not in frappe.get_roles():
+		frappe.throw(
+			_("Only an Installation Manager can submit an Inspection Report."), frappe.PermissionError
+		)
+	if doc.get("status") != "Finished":
+		frappe.throw(_("Finish the inspection before submitting the report."))
+	doc.update({"status": "Submitted"})

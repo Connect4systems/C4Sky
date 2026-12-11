@@ -54,6 +54,21 @@ inspections. Existing Installation Report permissions remain unchanged.
 
 ## Validation and deployment
 
+Inspection Report is submittable. An Installation Manager selects Ordered in
+the Status field and saves before visits begin. Each GPS departure updates the
+report to On Way; arrival updates it to In Progress. When all listed technician
+Employees have recorded completion, the status becomes Finished. If no team is
+listed, completion is calculated across the users who have recorded a visit.
+Only listed technicians may capture when a team is specified. Each capture
+reloads the form so its status badge reflects the saved status.
+
+The Installation Manager then uses the standard Submit action to finalize the
+Finished inspection. Submission sets status to Submitted and docstatus to 1.
+Other roles cannot submit, and submission before Finished is rejected by the
+server. Submitted inspections cannot capture more visits. Technician users
+cannot manually change the operational status. Existing Arabic statuses are
+converted to their equivalent English values when saved.
+
 Run the Python checks with `python -m unittest discover -s c4sky/tests` and the
 client behavior checks with `node c4sky/tests/test_report_actions.js`.
 

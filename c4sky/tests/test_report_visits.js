@@ -75,7 +75,7 @@ async function main() {
 	for (const script of fixtures.filter((script) => script.dt.endsWith(" Report"))) {
 		vm.runInContext(script.script, packaged.context);
 	}
-	assert.equal(packaged.registrations["Inspection Report"], 1);
+	assert.equal(packaged.registrations["Inspection Report"], 2);
 	assert.equal(packaged.registrations["Installation Report"], 2);
 	for (const doctype of ["Inspection Report", "Installation Report"]) {
 		const env = setup(doctype);

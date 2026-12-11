@@ -21,6 +21,8 @@ class TestInspectionLogic(unittest.TestCase):
 		self.frappe = types.ModuleType("frappe")
 		self.frappe._ = lambda value: value
 		self.frappe.whitelist = lambda: lambda function: function
+		self.frappe.PermissionError = PermissionError
+		self.frappe.get_roles = Mock(return_value=["Installation Manager"])
 		self.frappe.db = Mock()
 		self.frappe.db.get_value.return_value = "01012345678"
 		self.note = Record(
@@ -37,8 +39,8 @@ class TestInspectionLogic(unittest.TestCase):
 		)
 		self.frappe.get_doc = Mock(return_value=self.note)
 
-		def throw(message):
-			raise ValueError(message)
+		def throw(message, exception=ValueError):
+			raise exception(message)
 
 		self.frappe.throw = throw
 		with patch.dict(sys.modules, {"frappe": self.frappe}):
@@ -154,8 +156,44 @@ class TestInspectionLogic(unittest.TestCase):
 			with self.subTest(field=field), self.assertRaises(ValueError):
 				self.module.validate_inspection_report(self.report(**{field: value}))
 
+	def test_manager_orders_inspection_then_submits_only_after_finished(self):
+		doc = self.report(status="Ordered")
+		self.module.validate_inspection_status(doc)
+		self.assertEqual(doc["status"], "Ordered")
+		with self.assertRaises(ValueError):
+			self.module.submit_inspection_report(doc)
+		doc["status"] = "Finished"
+		self.module.submit_inspection_report(doc)
+		self.assertEqual(doc["status"], "Submitted")
+
+	def test_technicians_cannot_order_change_status_or_submit(self):
+		self.frappe.get_roles.return_value = ["Installation User"]
+		with self.assertRaises(PermissionError):
+			self.module.validate_inspection_status(self.report(status="Ordered"))
+		with self.assertRaises(PermissionError):
+			self.module.submit_inspection_report(self.report(status="Finished"))
+		self.module.validate_inspection_status(self.report(status="Draft"))
+
+	def test_inspection_cannot_skip_order_or_fake_submission(self):
+		for status in ("In Progress", "Finished", "Submitted"):
+			with self.subTest(status=status), self.assertRaises(ValueError):
+				self.module.validate_inspection_status(self.report(status=status))
+
+	def test_existing_arabic_inspection_status_is_preserved_as_equivalent(self):
+		doc = self.report(status="مكتملة")
+		doc["get_doc_before_save"] = lambda: Record(status="مكتملة", docstatus=0)
+		self.module.validate_inspection_status(doc)
+		self.assertEqual(doc["status"], "Finished")
+
 
 class TestInspectionConfiguration(unittest.TestCase):
+	def test_only_installation_manager_has_submit_permission(self):
+		docs = json.loads((APP / "fixtures/01_doctype.json").read_text(encoding="utf-8"))
+		report = next(doc for doc in docs if doc["name"] == "Inspection Report")
+		self.assertTrue(report["is_submittable"])
+		for permission in report["permissions"]:
+			self.assertEqual(bool(permission.get("submit")), permission["role"] == "Installation Manager")
+
 	def test_report_tables_and_visibility_follow_the_templates(self):
 		docs = json.loads((APP / "fixtures" / "01_doctype.json").read_text(encoding="utf-8"))
 		by_name = {doc["name"]: doc for doc in docs}

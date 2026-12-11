@@ -30,8 +30,9 @@ class TestReportVisits(unittest.TestCase):
 		self.frappe.PermissionError = PermissionError
 		self.frappe.session = types.SimpleNamespace(user="technician@example.com")
 		self.report = Record(
-			name="REPORT-001", docstatus=0, status="Draft", company="Company", check_permission=Mock()
+			name="REPORT-001", docstatus=0, status="Ordered", company="Company", check_permission=Mock()
 		)
+		self.report.db_set = lambda field, value: self.report.set(field, value)
 		self.frappe.get_doc = Mock(side_effect=self.get_doc)
 		self.frappe.get_all = Mock(side_effect=self.get_all)
 		self.frappe.db = types.SimpleNamespace(
@@ -50,7 +51,7 @@ class TestReportVisits(unittest.TestCase):
 			self.module = importlib.util.module_from_spec(spec)
 			spec.loader.exec_module(self.module)
 
-	def get_doc(self, *args):
+	def get_doc(self, *args, **kwargs):
 		if not isinstance(args[0], dict):
 			return self.report
 		test = self
@@ -75,6 +76,8 @@ class TestReportVisits(unittest.TestCase):
 		self.assertTrue(as_dict)
 		self.assertIn("for update", query.lower())
 		if "tabReport Visit Log" in query:
+			if len(values) == 2:
+				return [log for log in self.logs if (log.report_type, log.report) == values]
 			return [log for log in self.logs if (log.report_type, log.report, log.captured_by) == values]
 		return [Record(docstatus=self.report.docstatus, status=self.report.status)]
 
@@ -159,6 +162,28 @@ class TestReportVisits(unittest.TestCase):
 		self.assertEqual(len(self.logs), 2)
 		self.assertNotEqual(self.logs[0].event_key, self.logs[1].event_key)
 
+	def test_inspection_status_follows_all_listed_technician_visits(self):
+		self.report.technicians = [Record(employee="EMP-001"), Record(employee="EMP-002")]
+		self.capture("departure")
+		self.assertEqual(self.report.status, "On Way")
+		self.capture("arrival")
+		self.assertEqual(self.report.status, "In Progress")
+		self.capture("completion")
+		self.assertEqual(self.report.status, "In Progress")
+		self.frappe.session.user = "other@example.com"
+		self.frappe.db.get_value.return_value = "EMP-002"
+		for event in ("departure", "arrival", "completion"):
+			self.capture(event)
+		self.assertEqual(self.report.status, "Finished")
+
+	def test_draft_and_submitted_inspections_cannot_capture_visits(self):
+		for status, docstatus in (("Draft", 0), ("Submitted", 1)):
+			self.report.status = status
+			self.report.docstatus = docstatus
+			with self.subTest(status=status), self.assertRaises(ValueError):
+				self.capture()
+			self.assertIsNone(self.module.get_report_visits("Inspection Report", "REPORT-001")["next_event"])
+
 	def test_invalid_location_is_rejected_without_creating_log(self):
 		for bad in (
 			{"latitude": None},
@@ -219,6 +244,18 @@ class TestReportVisits(unittest.TestCase):
 			self.capture()
 		self.assertFalse(self.module._creating_log.get())
 
+	def test_only_system_managers_can_delete_logs_but_cannot_edit_captures(self):
+		doc = Record(is_new=lambda: False, flags={"ignore_permissions": True})
+		self.frappe.get_roles = Mock(return_value=["Installation User"])
+		for roles in (["Installation User"], ["Installation Manager"], ["Projects Manager"], []):
+			self.frappe.get_roles.return_value = roles
+			with self.subTest(roles=roles), self.assertRaises(PermissionError):
+				self.module.allow_visit_log_delete(doc, "on_trash")
+		self.frappe.get_roles.return_value = ["System Manager"]
+		self.module.allow_visit_log_delete(doc, "on_trash")
+		with self.assertRaises(PermissionError):
+			self.module.protect_visit_log(doc, "validate")
+
 	def test_legacy_manual_time_edits_are_not_persisted(self):
 		previous = Record(departure_time="16:39:32")
 		doc = Record(departure_time="01:00:00", arrival_time="02:00:00", get_doc_before_save=lambda: previous)
@@ -243,7 +280,7 @@ class TestReportVisitConfiguration(unittest.TestCase):
 		for permission in log["permissions"]:
 			self.assertFalse(permission.get("create"))
 			self.assertFalse(permission.get("write"))
-			self.assertFalse(permission.get("delete"))
+			self.assertEqual(bool(permission.get("delete")), permission["role"] == "System Manager")
 		for report_type in ("Inspection Report", "Installation Report"):
 			self.assertIn("visit_tracking", {field["fieldname"] for field in by_name[report_type]["fields"]})
 		for field in by_name["Inspection Report"]["fields"]:

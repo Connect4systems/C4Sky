@@ -5,6 +5,10 @@ controls and time totals described in [TECHNICIAN_WORKFLOW.md](TECHNICIAN_WORKFL
 That document supersedes the Installation Report behavior described below.
 
 Inspection Report shows a read-only visit section.
+The Installation Manager first sets the report to Ordered and saves. Visit
+captures automatically update On Way, In Progress and Finished; the manager
+uses Submit after Finished to set the final Submitted status. See
+[INSPECTION_REPORT.md](INSPECTION_REPORT.md) for the submission workflow.
 After saving, technicians record these events in order:
 
 1. بدء التحرك من الشركة — departure
@@ -38,8 +42,13 @@ row lock, current locking reads, and a unique event key prevent concurrent click
 from overwriting or duplicating a user's event. Retrying a recorded event returns
 the original capture.
 
-Logs cannot be created through ordinary document APIs, edited, renamed, or
-deleted. A server-only context permits insertion solely within the capture
+Logs cannot be created through ordinary document APIs, edited, or renamed.
+System Managers can delete Report Visit Log records through the standard Delete
+action; a server hook rejects deletion by other roles, even if permission checks
+are bypassed. Installation Visit Correction records remain protected against
+deletion. Deleting a GPS log does not reset Installation Report technician times
+or calculated hours; those are changed through audited manager corrections.
+A server-only context permits insertion solely within the capture
 endpoint; client flags cannot enable it. Legacy Inspection Report time values are
 preserved, hidden, and no longer editable. They are not converted into GPS events.
 New report time displays come only from captured logs and stay out of editable
