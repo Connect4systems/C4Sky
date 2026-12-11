@@ -295,6 +295,10 @@ override_doctype_class = {
     "Installation Note": "c4sky.overrides.installation_note.C4SkyInstallationNote",
 }
 
+override_doctype_dashboards = {
+    "Installation Note": "c4sky.overrides.installation_note_dashboard.get_data",
+}
+
 doctype_js = {
     "Installation Note": "public/js/installation_note.js",
 }
