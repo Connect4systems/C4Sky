@@ -1,0 +1,14 @@
+{
+ "doctype": "Dashboard",
+ "name": "Installation Monitoring",
+ "dashboard_name": "Installation Monitoring",
+ "module": "C4Sky",
+ "is_standard": 1,
+ "is_default": 0,
+ "cards": [
+  {
+   "card": "Open Installation Note"
+  }
+ ],
+ "charts": []
+}

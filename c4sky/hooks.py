@@ -242,3 +242,9 @@ app_license = "mit"
 # 	"Logging DocType Name": 30  # days to retain logs
 # }
 
+
+# Installation Note customizations and automatic creation.
+required_apps = ["erpnext", "hrms"]
+doc_events = {
+    "Sales Order": {"on_submit": "c4sky.installation.on_sales_order_submit"},
+}
