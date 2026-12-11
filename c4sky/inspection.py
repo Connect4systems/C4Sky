@@ -135,3 +135,20 @@ def submit_inspection_report(doc, method=None):
 	if doc.get("status") != "Finished":
 		frappe.throw(_("Finish the inspection before submitting the report."))
 	doc.update({"status": "Submitted"})
+
+
+@frappe.whitelist(methods=["POST"])
+def order_inspection_report(report_name):
+	if "Installation Manager" not in frappe.get_roles():
+		frappe.throw(_("Only an Installation Manager can order an Inspection Report."), frappe.PermissionError)
+	report = frappe.get_doc("Inspection Report", report_name, for_update=True)
+	report.check_permission("write")
+	if report.docstatus != 0:
+		frappe.throw(_("Only an unsubmitted inspection can be ordered."))
+	if report.get("status") in ("Ordered", "On Way", "In Progress"):
+		return report.name
+	if report.get("status") not in (None, "", "Draft", "مسودة"):
+		frappe.throw(_("Only a Draft inspection can be ordered."))
+	report.update({"status": "Ordered"})
+	report.save()
+	return report.name

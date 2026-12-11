@@ -182,6 +182,40 @@ async function main() {
 	assert.equal(report.doc.mobile, "");
 	assert.equal(report.doc.inspection_type, "");
 
+	// Explicit ordering remains available even when a customized layout hides status.
+	const orderButtons = new Map();
+	const properties = {};
+	let managerRole = true;
+	let orderCall;
+	inspection.context.frappe.user = { has_role: () => managerRole };
+	inspection.context.frappe.call = async (options) => { orderCall = options; return { message: "INSP-1" }; };
+	const controls = {
+		doc: { name: "INSP-1", docstatus: 0, status: "Draft" },
+		is_new: () => false, is_dirty: () => false,
+		set_df_property: (field, property, value) => { properties[`${field}.${property}`] = value; },
+		refresh_field() {},
+		add_custom_button: (label, callback) => orderButtons.set(label, callback),
+		page: {
+			set_indicator(label) { controls.indicator = label; },
+			set_primary_action(label) { controls.primary = label; },
+		},
+		async reload_doc() { this.doc.status = "Ordered"; },
+	};
+	inspectionEvents.refresh(controls);
+	assert.equal(properties["status.hidden"], 0);
+	assert.equal(controls.primary, "Save");
+	await orderButtons.get("Order")();
+	assert.equal(orderCall.method, "c4sky.inspection.order_inspection_report");
+	assert.equal(orderCall.args.report_name, "INSP-1");
+	inspectionEvents.refresh(controls);
+	assert.equal(controls.indicator, "Ordered");
+	managerRole = false;
+	orderButtons.clear();
+	controls.doc.status = "Draft";
+	inspectionEvents.refresh(controls);
+	assert.equal(properties["status.read_only"], true);
+	assert.equal(orderButtons.has("Order"), false);
+
 	const installation = environment("installation_report.js");
 	const queries = {};
 	report.set_query = (field, table, query) => { queries[field] = query || table; };

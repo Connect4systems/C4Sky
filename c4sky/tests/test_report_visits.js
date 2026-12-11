@@ -106,6 +106,10 @@ async function main() {
 	}
 
 	const denied = setup();
+	const noLayout = setup();
+	delete noLayout.frm.fields_dict.visit_tracking;
+	await noLayout.refresh();
+	assert.equal(noLayout.buttons.size, 1);
 	await denied.refresh();
 	denied.state.mode = "denied";
 	const retryButton = [...denied.buttons.values()][0];

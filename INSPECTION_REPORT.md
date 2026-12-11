@@ -73,6 +73,12 @@ server. Submitted inspections cannot capture more visits. Technician users
 cannot manually change the operational status. Existing Arabic statuses are
 converted to their equivalent English values when saved.
 
+The form also exposes an explicit Order button for Installation Managers. It
+saves pending changes, sets Ordered on the server and reloads the report. The
+header shows the operational status, and Save remains the primary action until
+Finished. Visit action buttons load even when a customized layout omits the
+visit-history HTML field.
+
 Run the Python checks with `python -m unittest discover -s c4sky/tests` and the
 client behavior checks with `node c4sky/tests/test_report_actions.js`.
 

@@ -97,14 +97,13 @@ frappe.provide("c4sky.report_visits");
 	async function refresh(frm) {
 		for (const label of Object.values(labels)) frm.remove_custom_button(label, group);
 		const wrapper = frm.fields_dict.visit_tracking?.$wrapper;
-		if (!wrapper) return;
 		const generation = (frm._c4sky_visit_generation || 0) + 1;
 		frm._c4sky_visit_generation = generation;
 		if (frm.is_new()) {
-			wrapper.html(`<p class="text-muted">${escape(__("احفظ التقرير لبدء تسجيل الوقت والموقع."))}</p>`);
+			wrapper?.html(`<p class="text-muted">${escape(__("احفظ التقرير لبدء تسجيل الوقت والموقع."))}</p>`);
 			return;
 		}
-		wrapper.html(`<p class="text-muted">${escape(__("جاري تحميل سجل الزيارة..."))}</p>`);
+		wrapper?.html(`<p class="text-muted">${escape(__("جاري تحميل سجل الزيارة..."))}</p>`);
 		const report_name = frm.doc.name;
 		try {
 			const { message } = await frappe.call({
@@ -112,8 +111,8 @@ frappe.provide("c4sky.report_visits");
 				args: { report_type: frm.doctype, report_name },
 			});
 			if (frm.doc.name !== report_name || frm._c4sky_visit_generation !== generation) return;
-			wrapper.html(render(message.logs));
-			if (message.technician) {
+			wrapper?.html(render(message.logs));
+			if (message.technician && wrapper) {
 				const row = message.technician;
 				wrapper.prepend(`<p><strong>${escape(__("Current visit"))}: ${escape(__(row.visit_status))}</strong><br>
 					${escape(__("Site Start"))}: ${escape(date(row.site_start))} · ${escape(__("Site Finish"))}: ${escape(date(row.site_finish))}<br>
@@ -125,7 +124,7 @@ frappe.provide("c4sky.report_visits");
 			}
 		} catch (error) {
 			if (frm.doc.name === report_name && frm._c4sky_visit_generation === generation) {
-				wrapper.html(`<p class="text-danger">${escape(__("تعذر تحميل سجل الزيارة. أعد تحميل التقرير للمحاولة مرة أخرى."))}</p>`);
+				wrapper?.html(`<p class="text-danger">${escape(__("تعذر تحميل سجل الزيارة. أعد تحميل التقرير للمحاولة مرة أخرى."))}</p>`);
 			}
 		}
 	}

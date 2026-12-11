@@ -20,7 +20,7 @@ class TestInspectionLogic(unittest.TestCase):
 	def setUp(self):
 		self.frappe = types.ModuleType("frappe")
 		self.frappe._ = lambda value: value
-		self.frappe.whitelist = lambda: lambda function: function
+		self.frappe.whitelist = lambda **kwargs: lambda function: function
 		self.frappe.PermissionError = PermissionError
 		self.frappe.get_roles = Mock(return_value=["Installation Manager"])
 		self.frappe.db = Mock()
@@ -191,6 +191,19 @@ class TestInspectionLogic(unittest.TestCase):
 		doc["status"] = "Finished"
 		self.module.submit_inspection_report(doc)
 		self.assertEqual(doc["status"], "Submitted")
+
+	def test_order_action_persists_status_and_rejects_other_roles(self):
+		report = self.report(name="INSP-1", status="Draft", docstatus=0, save=Mock(), check_permission=Mock())
+		self.frappe.get_doc.return_value = report
+		self.assertEqual(self.module.order_inspection_report("INSP-1"), "INSP-1")
+		self.assertEqual(report["status"], "Ordered")
+		report.save.assert_called_once()
+		report.check_permission.assert_called_with("write")
+		self.module.order_inspection_report("INSP-1")
+		report.save.assert_called_once()
+		self.frappe.get_roles.return_value = ["Installation User"]
+		with self.assertRaises(PermissionError):
+			self.module.order_inspection_report("INSP-1")
 
 	def test_technicians_cannot_order_change_status_or_submit(self):
 		self.frappe.get_roles.return_value = ["Installation User"]
