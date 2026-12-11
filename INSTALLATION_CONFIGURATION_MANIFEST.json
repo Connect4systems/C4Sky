@@ -30,7 +30,7 @@
  "counts": {
   "Role": 13,
   "DocType": 2,
-  "Custom Field": 27,
+  "Custom Field": 28,
   "Property Setter": 30,
   "Custom DocPerm": 14,
   "Workflow State": 4,
@@ -283,6 +283,14 @@
    "doctype": "Custom Field",
    "name": "Installation Note-installation_team_table",
    "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Installation Note-mobile",
+   "source_module": "C4Sky",
    "enabled": null,
    "disabled": null,
    "is_active": null

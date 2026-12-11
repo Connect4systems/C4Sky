@@ -811,6 +811,20 @@
   "doctype": "Custom Field"
  },
  {
+  "name": "Installation Note-mobile",
+  "dt": "Installation Note",
+  "module": "C4Sky",
+  "label": "Mobile",
+  "fieldname": "mobile",
+  "insert_after": "customer",
+  "fieldtype": "Data",
+  "options": "Phone",
+  "fetch_from": "customer.رقم_الموبيل",
+  "fetch_if_empty": 0,
+  "read_only": 1,
+  "doctype": "Custom Field"
+ },
+ {
   "name": "Installation Note-order_type",
   "modified": "2023-07-23 14:22:41.414151",
   "docstatus": 0,
