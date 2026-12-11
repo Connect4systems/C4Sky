@@ -86,4 +86,5 @@ def validate_inspection_report(doc, method=None):
 
 
 def validate_installation_report(doc, method=None):
-	get_source(doc.get("installation_note"), "Installation Report")
+	note = get_source(doc.get("installation_note"), "Installation Report")
+	doc.company = note.get("company")

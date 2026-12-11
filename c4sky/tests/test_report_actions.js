@@ -179,8 +179,11 @@ async function main() {
 	assert.equal(report.doc.inspection_type, "");
 
 	const installation = environment("installation_report.js");
+	const queries = {};
+	report.set_query = (field, table, query) => { queries[field] = query || table; };
 	installation.handlers["Installation Report"].setup(report);
-	assert.equal(JSON.stringify(report.query().filters.order_type), JSON.stringify(["in", ["تركيبات", "صيانة"]]));
+	assert.equal(JSON.stringify(queries.installation_note().filters.order_type), JSON.stringify(["in", ["تركيبات", "صيانة"]]));
+	assert.equal(queries.employee().query, "c4sky.installation_workflow.technician_query");
 	console.log("Report action and inspection form checks passed.");
 }
 

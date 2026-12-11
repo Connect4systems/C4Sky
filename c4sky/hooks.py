@@ -249,7 +249,11 @@ app_license = "mit"
 required_apps = ["erpnext", "hrms"]
 doc_events = {
     "Sales Order": {"on_submit": "c4sky.installation.on_sales_order_submit"},
-    "Installation Note": {"before_validate": "c4sky.installation.prepare_order_type_items"},
+    "Installation Note": {
+        "before_validate": "c4sky.installation.prepare_order_type_items",
+        "validate": "c4sky.installation_workflow.validate_note_totals",
+        "before_update_after_submit": "c4sky.installation_workflow.validate_note_totals",
+    },
     "Inspection Report": {
         "before_validate": [
             "c4sky.inspection.validate_inspection_report",
@@ -258,7 +262,17 @@ doc_events = {
     },
     "Installation Report": {
         "before_validate": "c4sky.report_visits.preserve_legacy_times",
-        "validate": "c4sky.inspection.validate_installation_report",
+        "validate": [
+            "c4sky.inspection.validate_installation_report",
+            "c4sky.installation_workflow.validate_report",
+        ],
+        "before_update_after_submit": [
+            "c4sky.inspection.validate_installation_report",
+            "c4sky.installation_workflow.validate_report",
+        ],
+        "on_update": "c4sky.installation_workflow.sync_note_totals",
+        "on_update_after_submit": "c4sky.installation_workflow.sync_note_totals",
+        "on_cancel": "c4sky.installation_workflow.sync_note_totals",
     },
     "Report Visit Log": {
         "before_insert": "c4sky.report_visits.protect_visit_log",
@@ -266,7 +280,16 @@ doc_events = {
         "before_rename": "c4sky.report_visits.protect_visit_log",
         "on_trash": "c4sky.report_visits.protect_visit_log",
     },
+    "Installation Visit Correction": {
+        "before_insert": "c4sky.report_visits.protect_visit_log",
+        "validate": "c4sky.report_visits.protect_visit_log",
+        "before_rename": "c4sky.report_visits.protect_visit_log",
+        "on_trash": "c4sky.report_visits.protect_visit_log",
+    },
 }
+
+has_permission = {"Installation Report": "c4sky.installation_workflow.report_permission"}
+permission_query_conditions = {"Installation Report": "c4sky.installation_workflow.report_query"}
 
 override_doctype_class = {
     "Installation Note": "c4sky.overrides.installation_note.C4SkyInstallationNote",

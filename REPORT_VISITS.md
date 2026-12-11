@@ -1,6 +1,10 @@
 # Report visit tracking
 
-Both Inspection Report and Installation Report show a read-only visit section.
+Installation Report now uses the confirmed Employee team, Installation Manager
+controls and time totals described in [TECHNICIAN_WORKFLOW.md](TECHNICIAN_WORKFLOW.md).
+That document supersedes the Installation Report behavior described below.
+
+Inspection Report shows a read-only visit section.
 After saving, technicians record these events in order:
 
 1. بدء التحرك من الشركة — departure

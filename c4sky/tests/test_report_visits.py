@@ -124,13 +124,12 @@ class TestReportVisits(unittest.TestCase):
 			"name",
 		)
 
-	def test_both_report_types_work_without_employee_mapping(self):
+	def test_inspection_still_works_without_employee_mapping(self):
 		self.frappe.db.get_value.return_value = None
-		for report_type in ("Inspection Report", "Installation Report"):
-			result = self.capture(report_type=report_type)
-			self.assertIsNone(result["employee"])
-			self.assertEqual(result["captured_by"], "technician@example.com")
-		self.assertEqual(len(self.logs), 2)
+		result = self.capture(report_type="Inspection Report")
+		self.assertIsNone(result["employee"])
+		self.assertEqual(result["captured_by"], "technician@example.com")
+		self.assertEqual(len(self.logs), 1)
 
 	def test_out_of_order_and_unknown_events_are_rejected(self):
 		for event in ("arrival", "completion", "IN", "OUT", "unknown"):

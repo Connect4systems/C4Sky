@@ -15,7 +15,7 @@
   "hide_custom": 0,
   "public": 1,
   "is_hidden": 0,
-  "content": "[{\"id\":\"7Albut4Bsu\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Installation</span>\",\"col\":12}},{\"id\":\"irqFsOCyB2\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Installation Note\",\"col\":3}},{\"id\":\"DiTWUGmVUu\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Opportunity\",\"col\":3}},{\"id\":\"tOenmGKFwq\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Leave Application\",\"col\":3}}]",
+  "content": "[{\"id\":\"7Albut4Bsu\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Installation</span>\",\"col\":12}},{\"id\":\"irqFsOCyB2\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Installation Note\",\"col\":3}},{\"id\":\"DiTWUGmVUu\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Opportunity\",\"col\":3}},{\"id\":\"tOenmGKFwq\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Leave Application\",\"col\":3}},{\"id\":\"c4sky-tech-report\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Technician Report\",\"col\":3}}]",
   "doctype": "Workspace",
   "links": [],
   "charts": [],
@@ -69,6 +69,13 @@
     "stats_filter": "[]",
     "color": "Blue",
     "format": null
+   },
+   {
+    "type": "Report",
+    "link_to": "Technician Report",
+    "label": "Technician Report",
+    "report_ref_doctype": "Installation Report",
+    "color": "Blue"
    }
   ]
  },
@@ -88,7 +95,7 @@
   "hide_custom": 0,
   "public": 1,
   "is_hidden": 0,
-  "content": "[{\"id\":\"VTuiSiLafi\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Installation Manager</span>\",\"col\":12}},{\"id\":\"13A3ZcbhM6\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Leave Application\",\"col\":3}},{\"id\":\"WknpZ9oE9P\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Opportunity\",\"col\":3}},{\"id\":\"GVCO97l7Bz\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Installation Note\",\"col\":3}},{\"id\":\"zFCGCsUg11\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Installation Report\",\"col\":3}}]",
+  "content": "[{\"id\":\"VTuiSiLafi\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Installation Manager</span>\",\"col\":12}},{\"id\":\"13A3ZcbhM6\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Leave Application\",\"col\":3}},{\"id\":\"WknpZ9oE9P\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Opportunity\",\"col\":3}},{\"id\":\"GVCO97l7Bz\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Installation Note\",\"col\":3}},{\"id\":\"zFCGCsUg11\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Installation Report\",\"col\":3}},{\"id\":\"c4sky-tech-report\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Technician Report\",\"col\":3}}]",
   "doctype": "Workspace",
   "links": [],
   "charts": [],
@@ -156,6 +163,13 @@
     "stats_filter": "[]",
     "color": "Grey",
     "format": null
+   },
+   {
+    "type": "Report",
+    "link_to": "Technician Report",
+    "label": "Technician Report",
+    "report_ref_doctype": "Installation Report",
+    "color": "Blue"
    }
   ]
  }

@@ -79,19 +79,40 @@ def next_event(events):
 
 @frappe.whitelist()
 def get_report_visits(report_type, report_name):
-	get_report(report_type, report_name)
+	report = get_report(report_type, report_name)
+	filters = {"report_type": report_type, "report": report_name}
+	if report_type == "Installation Report":
+		from c4sky.installation_workflow import current_technician, is_manager
+
+		if not is_manager():
+			filters["captured_by"] = frappe.session.user
 	logs = frappe.get_all(
 		"Report Visit Log",
-		filters={"report_type": report_type, "report": report_name},
+		filters=filters,
 		fields=list(LOG_FIELDS),
 		order_by="recorded_at asc, creation asc",
 	)
 	current = [log for log in logs if log.get("captured_by") == frappe.session.user]
+	if report_type == "Installation Report":
+		row = next((row for row in report.get("installation_team") or [] if row.get("visit_assigned") and row.get("visit_user") == frappe.session.user), None)
+		next_capture = None
+		if row and report.get("ordered_at"):
+			current_technician(report)
+			index = ("Ordered", "On Way", "In Progress", "Finished").index(row.visit_status)
+			next_capture = EVENTS[index] if index < len(EVENTS) else None
+		return {"logs": logs, "next_event": next_capture, "technician": row.as_dict() if row else None}
 	return {"logs": logs, "next_event": next_event(current)}
 
 
 @frappe.whitelist(methods=["POST"])
 def capture_report_visit(report_type, report_name, event, latitude, longitude, accuracy):
+	if report_type == "Installation Report":
+		from c4sky.installation_workflow import capture_visit, locked_report
+
+		if event not in EVENTS:
+			frappe.throw(_("Invalid visit event."))
+		location = location_values(latitude, longitude, accuracy)
+		return capture_visit(locked_report(report_name), event, location)
 	report = get_report(report_type, report_name, write=True)
 	if event not in EVENTS:
 		frappe.throw(_("Invalid visit event."))

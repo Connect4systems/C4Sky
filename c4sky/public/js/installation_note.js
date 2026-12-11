@@ -2,6 +2,7 @@ frappe.ui.form.on("Installation Note", {
 	refresh(frm) {
 		frm.toggle_reqd("items", frm.doc.order_type !== "معاينة");
 		update_report_actions(frm);
+		refresh_technician_history(frm);
 	},
 	onload(frm) {
 		if (frm.is_new()) return apply_order_type_item(frm);
@@ -13,6 +14,32 @@ frappe.ui.form.on("Installation Note", {
 	},
 	custom_insptype: update_report_actions,
 });
+
+async function refresh_technician_history(frm) {
+	const wrapper = frm.fields_dict?.technician_visit_history?.$wrapper;
+	if (!wrapper || frm.is_new()) return;
+	if (!frappe.user.has_role("Installation Manager") && !frappe.user.has_role("Installation User")) return;
+	const name = frm.doc.name;
+	const { message } = await frappe.call({
+		method: "c4sky.installation_workflow.get_note_visits", args: { installation_note: name },
+	});
+	if (frm.doc.name !== name) return;
+	const escape = (value) => frappe.utils.escape_html(String(value ?? ""));
+	const date = (value) => value ? frappe.datetime.str_to_user(value) : "—";
+	const rows = message.rows || [];
+	wrapper.html(`<h5>${escape(__("Technician Visit History"))}</h5>
+		<div class="table-responsive"><table class="table table-bordered"><thead><tr>
+		${["Technician", "Installation Report", "Status", "Company Departure", "Site Start", "Site Finish", "Working Hours", "Travel Time (hours)", "Total Time (hours)"].map((label) => `<th>${escape(__(label))}</th>`).join("")}
+		</tr></thead><tbody>${rows.map((row) => `<tr>
+		<td>${escape(row.employee_name || row.employee)}</td><td><a href="/app/installation-report/${encodeURIComponent(row.installation_report)}">${escape(row.installation_report)}</a></td>
+		<td>${escape(__(row.visit_status))}${row.manually_corrected ? ` (${escape(__("Corrected"))})` : ""}</td>
+		${[row.departure_at, row.site_start, row.site_finish].map((value) => `<td>${escape(date(value))}</td>`).join("")}
+		${[row.working_hours, row.travel_time, row.total_time].map((value) => `<td>${escape(value ?? "—")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+		<h6>${escape(__("Original GPS Captures"))}</h6>${(message.logs || []).map((log) => {
+			const coordinates = `${Number(log.latitude)},${Number(log.longitude)}`;
+			return `<p>${escape(log.employee)} · ${escape(log.report)} · ${escape(__(log.event))} · ${escape(date(log.recorded_at))} · <a href="https://www.google.com/maps?q=${encodeURIComponent(coordinates)}" target="_blank" rel="noopener noreferrer">${escape(__("Open Location"))}</a> (±${escape(log.accuracy)} m)</p>`;
+		}).join("")}`);
+}
 
 async function apply_order_type_item(frm) {
 	const defaults = { "صيانة": "Maint1", "تركيبات": "S1" };

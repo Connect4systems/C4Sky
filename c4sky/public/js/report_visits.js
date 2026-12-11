@@ -83,7 +83,10 @@ frappe.provide("c4sky.report_visits");
 				freeze: true,
 				freeze_message: __("جاري تسجيل الوقت والموقع..."),
 			});
-			if (frm.doc.name === report_name) await refresh(frm);
+			if (frm.doc.name === report_name) {
+				if (frm.doctype === "Installation Report") await frm.reload_doc();
+				else await refresh(frm);
+			}
 		} catch (error) {
 			if (error.message) frappe.msgprint(escape(error.message));
 		} finally {
@@ -111,7 +114,14 @@ frappe.provide("c4sky.report_visits");
 			});
 			if (frm.doc.name !== report_name || frm._c4sky_visit_generation !== generation) return;
 			wrapper.html(render(message.logs));
-			if (message.next_event && frm.perm?.[0]?.write && frm.doc.docstatus !== 2 && frm.doc.status !== "Cancelled") {
+			if (message.technician) {
+				const row = message.technician;
+				wrapper.prepend(`<p><strong>${escape(__("Current visit"))}: ${escape(__(row.visit_status))}</strong><br>
+					${escape(__("Site Start"))}: ${escape(date(row.site_start))} · ${escape(__("Site Finish"))}: ${escape(date(row.site_finish))}<br>
+					${escape(__("Working Hours"))}: ${escape(row.site_finish ? row.working_hours : "—")} · ${escape(__("Travel Time (hours)"))}: ${escape(row.site_start ? row.travel_time : "—")} · ${escape(__("Total Time (hours)"))}: ${escape(row.site_finish ? row.total_time : "—")}
+					${row.manually_corrected ? `<br>${escape(__("Manually corrected. Original GPS captures are listed below."))}` : ""}</p>`);
+			}
+			if (message.next_event && (frm.doctype === "Installation Report" || frm.perm?.[0]?.write) && frm.doc.docstatus !== 2 && frm.doc.status !== "Cancelled") {
 				const button = frm.add_custom_button(labels[message.next_event], () => capture(frm, message.next_event, button), group);
 			}
 		} catch (error) {

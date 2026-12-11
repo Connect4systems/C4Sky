@@ -2175,7 +2175,7 @@
   "issingle": 0,
   "istable": 0,
   "editable_grid": 0,
-  "track_changes": 0,
+  "track_changes": 1,
   "module": "C4Sky",
   "restrict_to_domain": null,
   "app": null,
@@ -2264,7 +2264,7 @@
     "report": 1,
     "export": 1,
     "import": 0,
-    "share": 1,
+    "share": 0,
     "print": 1,
     "email": 1,
     "set_user_permissions": 0,
@@ -2290,6 +2290,20 @@
     "email": 1,
     "set_user_permissions": 0,
     "if_owner": 0,
+    "select": 1
+   },
+   {
+    "role": "Installation Manager",
+    "read": 1,
+    "write": 1,
+    "create": 1,
+    "submit": 1,
+    "cancel": 1,
+    "report": 1,
+    "export": 1,
+    "print": 1,
+    "email": 1,
+    "share": 1,
     "select": 1
    }
   ],
@@ -2486,12 +2500,12 @@
     "oldfieldtype": null,
     "options": "Installation Note",
     "search_index": 0,
-    "hidden": 1,
+    "hidden": 0,
     "set_only_once": 0,
     "allow_in_quick_entry": 0,
     "print_hide": 0,
     "report_hide": 0,
-    "reqd": 0,
+    "reqd": 1,
     "bold": 0,
     "in_global_search": 0,
     "collapsible": 0,
@@ -3582,7 +3596,7 @@
     "oldfieldname": "status",
     "fieldtype": "Select",
     "oldfieldtype": "Select",
-    "options": "Draft\nSubmitted\nCancelled",
+    "options": "Draft\nOrdered\nOn Way\nIn Progress\nFinished\nCancelled\nSubmitted",
     "search_index": 0,
     "hidden": 0,
     "set_only_once": 0,
@@ -3595,7 +3609,7 @@
     "collapsible": 0,
     "unique": 0,
     "no_copy": 1,
-    "allow_on_submit": 0,
+    "allow_on_submit": 1,
     "show_preview_popup": 0,
     "trigger": null,
     "collapsible_depends_on": null,
@@ -3837,7 +3851,7 @@
    },
    {
     "fieldname": "installation_team",
-    "label": "Installation Team",
+    "label": "Technicians",
     "oldfieldname": null,
     "fieldtype": "Table",
     "oldfieldtype": null,
@@ -3854,7 +3868,7 @@
     "collapsible": 0,
     "unique": 0,
     "no_copy": 0,
-    "allow_on_submit": 0,
+    "allow_on_submit": 1,
     "show_preview_popup": 0,
     "trigger": null,
     "collapsible_depends_on": null,
@@ -3956,6 +3970,22 @@
     "link_filters": null,
     "show_on_timeline": 0,
     "placeholder": null
+   },
+   {
+    "fieldname": "ordered_at",
+    "label": "Ordered At",
+    "fieldtype": "Datetime",
+    "read_only": 1,
+    "no_copy": 1,
+    "allow_on_submit": 1
+   },
+   {
+    "fieldname": "status_override",
+    "label": "Manual Status Override",
+    "fieldtype": "Check",
+    "read_only": 1,
+    "no_copy": 1,
+    "allow_on_submit": 1
    }
   ]
  },
@@ -4361,11 +4391,105 @@
     "unique": 1,
     "hidden": 1,
     "reqd": 1
+   },
+   {
+    "fieldname": "installation_note",
+    "label": "Installation Note",
+    "fieldtype": "Link",
+    "options": "Installation Note",
+    "read_only": 1,
+    "search_index": 1
    }
   ],
   "permissions": [
    {
     "role": "System Manager",
+    "read": 1,
+    "report": 1
+   },
+   {
+    "role": "Installation Manager",
+    "read": 1,
+    "report": 1
+   }
+  ]
+ },
+ {
+  "doctype": "DocType",
+  "name": "Installation Visit Correction",
+  "module": "C4Sky",
+  "custom": 1,
+  "autoname": "hash",
+  "allow_rename": 0,
+  "allow_import": 0,
+  "sort_field": "changed_at",
+  "sort_order": "DESC",
+  "fields": [
+   {
+    "fieldname": "installation_report",
+    "label": "Installation Report",
+    "fieldtype": "Link",
+    "options": "Installation Report",
+    "read_only": 1,
+    "reqd": 1,
+    "in_list_view": 1
+   },
+   {
+    "fieldname": "installation_note",
+    "label": "Installation Note",
+    "fieldtype": "Link",
+    "options": "Installation Note",
+    "read_only": 1,
+    "reqd": 1
+   },
+   {
+    "fieldname": "action",
+    "label": "Action",
+    "fieldtype": "Data",
+    "read_only": 1,
+    "in_list_view": 1
+   },
+   {
+    "fieldname": "changed_by",
+    "label": "Changed By",
+    "fieldtype": "Link",
+    "options": "User",
+    "read_only": 1,
+    "reqd": 1
+   },
+   {
+    "fieldname": "changed_at",
+    "label": "Changed At",
+    "fieldtype": "Datetime",
+    "read_only": 1,
+    "reqd": 1,
+    "in_list_view": 1
+   },
+   {
+    "fieldname": "reason",
+    "label": "Reason",
+    "fieldtype": "Small Text",
+    "read_only": 1,
+    "reqd": 1
+   },
+   {
+    "fieldname": "before_values",
+    "label": "Previous Values",
+    "fieldtype": "Code",
+    "options": "JSON",
+    "read_only": 1
+   },
+   {
+    "fieldname": "after_values",
+    "label": "New Values",
+    "fieldtype": "Code",
+    "options": "JSON",
+    "read_only": 1
+   }
+  ],
+  "permissions": [
+   {
+    "role": "Installation Manager",
     "read": 1,
     "report": 1
    }

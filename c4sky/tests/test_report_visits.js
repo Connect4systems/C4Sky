@@ -19,6 +19,7 @@ function setup(doctype = "Inspection Report") {
 		new_record: false, dirty: false,
 		is_new() { return this.new_record; },
 		is_dirty() { return this.dirty; },
+		async reload_doc() { await handlers[doctype].refresh(this); },
 		remove_custom_button(label) { buttons.delete(label); },
 		add_custom_button(label, callback) {
 			const button = { callback, prop(key, value) { this[key] = value; } };
@@ -75,7 +76,7 @@ async function main() {
 		vm.runInContext(script.script, packaged.context);
 	}
 	assert.equal(packaged.registrations["Inspection Report"], 1);
-	assert.equal(packaged.registrations["Installation Report"], 1);
+	assert.equal(packaged.registrations["Installation Report"], 2);
 	for (const doctype of ["Inspection Report", "Installation Report"]) {
 		const env = setup(doctype);
 		await env.refresh();
@@ -119,6 +120,15 @@ async function main() {
 	denied.frm.dirty = false;
 	await retryButton.callback();
 	assert.equal(denied.state.logs.length, 1);
+
+	// Assigned installation technicians can capture without general document write access.
+	const assigned = setup("Installation Report");
+	assigned.frm.perm[0].write = 0;
+	await assigned.refresh();
+	assert.equal(assigned.buttons.size, 1);
+	assigned.state.next = null;
+	await assigned.refresh();
+	assert.equal(assigned.buttons.size, 0);
 
 	const double = setup();
 	await double.refresh();

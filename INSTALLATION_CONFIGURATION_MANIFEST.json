@@ -29,10 +29,10 @@
  ],
  "counts": {
   "Role": 13,
-  "DocType": 11,
-  "Custom Field": 29,
+  "DocType": 12,
+  "Custom Field": 40,
   "Property Setter": 33,
-  "Custom DocPerm": 14,
+  "Custom DocPerm": 17,
   "Workflow State": 4,
   "Workflow Action Master": 2,
   "Workflow": 1,
@@ -1093,6 +1093,126 @@
    "name": "C4Sky Installation Report",
    "source_module": "C4Sky",
    "enabled": 1,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "DocType",
+   "name": "Installation Visit Correction",
+   "source_module": "C4Sky",
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Payroll Employee Detail-visit_user",
+   "source_module": "C4Sky",
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Payroll Employee Detail-visit_assigned",
+   "source_module": "C4Sky",
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Payroll Employee Detail-visit_status",
+   "source_module": "C4Sky",
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Payroll Employee Detail-departure_at",
+   "source_module": "C4Sky",
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Payroll Employee Detail-site_start",
+   "source_module": "C4Sky",
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Payroll Employee Detail-site_finish",
+   "source_module": "C4Sky",
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Payroll Employee Detail-working_hours",
+   "source_module": "C4Sky",
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Payroll Employee Detail-travel_time",
+   "source_module": "C4Sky",
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Payroll Employee Detail-total_time",
+   "source_module": "C4Sky",
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Payroll Employee Detail-manually_corrected",
+   "source_module": "C4Sky",
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Installation Note-technician_visit_history",
+   "source_module": "C4Sky",
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom DocPerm",
+   "name": "c4sky-installation-note-installation-manager",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom DocPerm",
+   "name": "c4sky-installation-note-installation-user",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom DocPerm",
+   "name": "c4sky-installation-report-installation-manager",
+   "source_module": null,
+   "enabled": null,
    "disabled": null,
    "is_active": null
   }
