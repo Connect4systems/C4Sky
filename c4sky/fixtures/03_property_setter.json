@@ -350,7 +350,7 @@
   "module": "C4Sky",
   "property": "links_order",
   "property_type": "Small Text",
-  "value": "[\"9fa3966b66\"]",
+  "value": "[\"13ccd09b31\", \"d0737edcb8\", \"398a4d4d03\", \"cacd45c9a3\", \"c4sky-inspection-report\"]",
   "default_value": null,
   "doctype": "Property Setter"
  },
