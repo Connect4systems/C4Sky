@@ -1,0 +1,989 @@
+{
+ "source": "https://skyway.live",
+ "captured_date": "2026-12-11",
+ "scope": [
+  "Customer Satisfaction Report",
+  "Installation Note",
+  "Installation Note Item",
+  "Installation Report",
+  "Payroll Employee Detail"
+ ],
+ "fixture_files_in_dependency_order": [
+  "00_role.json",
+  "01_doctype.json",
+  "02_custom_field.json",
+  "03_property_setter.json",
+  "04_custom_docperm.json",
+  "05_workflow_state.json",
+  "06_workflow_action_master.json",
+  "07_workflow.json",
+  "08_client_script.json",
+  "10_print_format.json",
+  "11_notification.json",
+  "12_web_form.json",
+  "13_report.json",
+  "15_dashboard_chart.json",
+  "16_number_card.json",
+  "17_dashboard.json",
+  "18_workspace.json"
+ ],
+ "counts": {
+  "Role": 13,
+  "DocType": 2,
+  "Custom Field": 27,
+  "Property Setter": 30,
+  "Custom DocPerm": 14,
+  "Workflow State": 4,
+  "Workflow Action Master": 2,
+  "Workflow": 1,
+  "Client Script": 2,
+  "Print Format": 1,
+  "Notification": 1,
+  "Web Form": 1,
+  "Report": 9,
+  "Dashboard Chart": 1,
+  "Number Card": 4,
+  "Dashboard": 1,
+  "Workspace": 2
+ },
+ "records": [
+  {
+   "doctype": "Client Script",
+   "name": "Installation Note-Form",
+   "source_module": null,
+   "enabled": 0,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Client Script",
+   "name": "installation Note 2024",
+   "source_module": null,
+   "enabled": 1,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom DocPerm",
+   "name": "1d05beb94e",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom DocPerm",
+   "name": "2ed372b805",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom DocPerm",
+   "name": "8bb4078447",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom DocPerm",
+   "name": "a9ac9eafba",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom DocPerm",
+   "name": "d01cbe2e85",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom DocPerm",
+   "name": "d7878b73b4",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom DocPerm",
+   "name": "dde8e98e57",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom DocPerm",
+   "name": "e16b1dcbe4",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom DocPerm",
+   "name": "e4mm0t9g0l",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom DocPerm",
+   "name": "e4mobpqk6m",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom DocPerm",
+   "name": "e4momi4d45",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom DocPerm",
+   "name": "e5e831e0c0",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom DocPerm",
+   "name": "f67a5a1ae3",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom DocPerm",
+   "name": "nh9ru3cfr6",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Attendance Request-installation_note",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Employee Checkin-installation_note",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Installation Note Item-amount",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Installation Note Item-comment",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Installation Note Item-item_name",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Installation Note Item-paid",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Installation Note Item-rate",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Installation Note Item-section_break_10",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Installation Note-column_break_27",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Installation Note-delivery_note",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Installation Note-duration",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Installation Note-installation_done",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Installation Note-installation_team",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Installation Note-installation_team_table",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Installation Note-order_type",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Installation Note-paid",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Installation Note-sales_order",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Installation Note-section_break_23",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Installation Note-total_amount",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Installation Note-total_qty",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Installation Note-workflow_state",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Payroll Employee Detail-coming_",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Payroll Employee Detail-reward",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Payroll Employee Detail-send_sms",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Sales Order-auto_create_installation_note_on_submit",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Timesheet-installation_note",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Dashboard",
+   "name": "Daily Installation Team",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Dashboard Chart",
+   "name": "Installation Report",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "DocType",
+   "name": "Customer Satisfaction Report",
+   "source_module": "CRM",
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "DocType",
+   "name": "Installation Report",
+   "source_module": "Projects",
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Notification",
+   "name": "Unpaid Installation Note",
+   "source_module": null,
+   "enabled": 0,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Number Card",
+   "name": "Installation Report",
+   "source_module": "Skyway",
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Number Card",
+   "name": "Islam Riad",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Number Card",
+   "name": "Open Installation Note",
+   "source_module": "Skyway",
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Number Card",
+   "name": "حمدى حنفى",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Print Format",
+   "name": "Install",
+   "source_module": "Selling",
+   "enabled": null,
+   "disabled": 0,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Note Item-description-in_list_view",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Note Item-item_code-columns",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Note Item-qty-columns",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Note Item-qty-label",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Note Item-serial_no-in_list_view",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Note-company-in_standard_filter",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Note-contact_person-in_list_view",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Note-customer-in_global_search",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Note-customer-in_list_view",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Note-customer_name-bold",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Note-customer_name-fetch_if_empty",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Note-customer_name-label",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Note-inst_date-in_list_view",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Note-inst_date-in_preview",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Note-inst_date-in_standard_filter",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Note-inst_time-hidden",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Note-main-allow_import",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Note-main-default_print_format",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Note-main-field_order",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Note-main-links_order",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Note-main-title_field",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Note-naming_series-options",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Note-remarks-in_list_view",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Report-customer-in_list_view",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Report-customer_name-in_list_view",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Report-manager_name-in_list_view",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Report-naming_series-default",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Report-naming_series-options",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Installation Report-remarks-in_list_view",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Property Setter",
+   "name": "Payroll Employee Detail-employee-in_standard_filter",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Report",
+   "name": "Installation Note - Report",
+   "source_module": "Selling",
+   "enabled": null,
+   "disabled": 0,
+   "is_active": null
+  },
+  {
+   "doctype": "Report",
+   "name": "Installation Note . A",
+   "source_module": "Selling",
+   "enabled": null,
+   "disabled": 0,
+   "is_active": null
+  },
+  {
+   "doctype": "Report",
+   "name": "Installation Note.A",
+   "source_module": "Selling",
+   "enabled": null,
+   "disabled": 0,
+   "is_active": null
+  },
+  {
+   "doctype": "Report",
+   "name": "Installation report view",
+   "source_module": "Projects",
+   "enabled": null,
+   "disabled": 0,
+   "is_active": null
+  },
+  {
+   "doctype": "Report",
+   "name": "OM",
+   "source_module": "Selling",
+   "enabled": null,
+   "disabled": 0,
+   "is_active": null
+  },
+  {
+   "doctype": "Report",
+   "name": "Omnia Installation Note Report",
+   "source_module": "Selling",
+   "enabled": null,
+   "disabled": 0,
+   "is_active": null
+  },
+  {
+   "doctype": "Report",
+   "name": "Operation23",
+   "source_module": "Selling",
+   "enabled": null,
+   "disabled": 0,
+   "is_active": null
+  },
+  {
+   "doctype": "Report",
+   "name": "Tarek",
+   "source_module": "Selling",
+   "enabled": null,
+   "disabled": 0,
+   "is_active": null
+  },
+  {
+   "doctype": "Report",
+   "name": "bahaa",
+   "source_module": "Selling",
+   "enabled": null,
+   "disabled": 0,
+   "is_active": null
+  },
+  {
+   "doctype": "Role",
+   "name": "Accounts User",
+   "source_module": null,
+   "enabled": null,
+   "disabled": 0,
+   "is_active": null
+  },
+  {
+   "doctype": "Role",
+   "name": "Employee Self Service",
+   "source_module": null,
+   "enabled": null,
+   "disabled": 0,
+   "is_active": null
+  },
+  {
+   "doctype": "Role",
+   "name": "Installation Manager",
+   "source_module": null,
+   "enabled": null,
+   "disabled": 0,
+   "is_active": null
+  },
+  {
+   "doctype": "Role",
+   "name": "Installation User",
+   "source_module": null,
+   "enabled": null,
+   "disabled": 0,
+   "is_active": null
+  },
+  {
+   "doctype": "Role",
+   "name": "Maintenance Manager",
+   "source_module": null,
+   "enabled": null,
+   "disabled": 0,
+   "is_active": null
+  },
+  {
+   "doctype": "Role",
+   "name": "Operation",
+   "source_module": null,
+   "enabled": null,
+   "disabled": 0,
+   "is_active": null
+  },
+  {
+   "doctype": "Role",
+   "name": "Sales Cordinator",
+   "source_module": null,
+   "enabled": null,
+   "disabled": 0,
+   "is_active": null
+  },
+  {
+   "doctype": "Role",
+   "name": "Sales User",
+   "source_module": null,
+   "enabled": null,
+   "disabled": 0,
+   "is_active": null
+  },
+  {
+   "doctype": "Role",
+   "name": "Support Team",
+   "source_module": null,
+   "enabled": null,
+   "disabled": 0,
+   "is_active": null
+  },
+  {
+   "doctype": "Role",
+   "name": "System Manager",
+   "source_module": null,
+   "enabled": null,
+   "disabled": 0,
+   "is_active": null
+  },
+  {
+   "doctype": "Role",
+   "name": "التركيبات و الصيانة",
+   "source_module": null,
+   "enabled": null,
+   "disabled": 0,
+   "is_active": null
+  },
+  {
+   "doctype": "Role",
+   "name": "محاسب مبيعات",
+   "source_module": null,
+   "enabled": null,
+   "disabled": 0,
+   "is_active": null
+  },
+  {
+   "doctype": "Role",
+   "name": "مهندس مبيعات",
+   "source_module": null,
+   "enabled": null,
+   "disabled": 0,
+   "is_active": null
+  },
+  {
+   "doctype": "Web Form",
+   "name": "customer-satisfaction",
+   "source_module": "CRM",
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Workflow",
+   "name": "Installation Note",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": 0
+  },
+  {
+   "doctype": "Workflow Action Master",
+   "name": "Approve",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Workflow Action Master",
+   "name": "Reject",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Workflow State",
+   "name": "Draft",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Workflow State",
+   "name": "Finished",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Workflow State",
+   "name": "Not Finished",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Workflow State",
+   "name": "Pending",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Workspace",
+   "name": "Installation",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Workspace",
+   "name": "Installation Manager",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom Field",
+   "name": "Installation Note Item-sales_order_item",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null,
+   "origin": "C4Sky compatibility fix for native Delivery Note references"
+  }
+ ],
+ "notes": [
+  "Configuration only; no installation/customer/employee business records exported.",
+  "Production access was read-only apart from authentication.",
+  "Project Attendance and its geolocation script are existing external site dependencies; unchanged.",
+  "Read-only server audit found no remaining installation references in the other custom apps scanned.",
+  "Real Bench install/upgrade tests and production deployment remain pending."
+ ],
+ "intentional_changes": [
+  "Owned module values changed to C4Sky; existing record names and public form route retained.",
+  "Sales Order checkbox anchored after the standard customer field.",
+  "Sales Order item provenance is stored in sales_order_item, leaving Delivery Note-only native references empty; generated notes carry source company and totals."
+ ],
+ "external_dependencies": [
+  "ERPNext",
+  "HRMS",
+  "Project Attendance (existing site definition and script; unchanged)"
+ ]
+}

@@ -1,0 +1,16 @@
+[
+ {
+  "name": "Approve",
+  "modified": "2019-09-02 15:52:55.765007",
+  "docstatus": 0,
+  "workflow_action_name": "Approve",
+  "doctype": "Workflow Action Master"
+ },
+ {
+  "name": "Reject",
+  "modified": "2019-09-02 15:52:55.775637",
+  "docstatus": 0,
+  "workflow_action_name": "Reject",
+  "doctype": "Workflow Action Master"
+ }
+]

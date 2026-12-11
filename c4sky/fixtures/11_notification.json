@@ -1,0 +1,40 @@
+[
+ {
+  "name": "Unpaid Installation Note",
+  "modified": "2024-01-04 15:33:44.107697",
+  "docstatus": 0,
+  "enabled": 0,
+  "is_standard": 0,
+  "module": "C4Sky",
+  "channel": "Email",
+  "slack_webhook_url": null,
+  "subject": "Unpaid Installation Note {{ doc.name }}",
+  "event": "Submit",
+  "document_type": "Installation Note",
+  "method": null,
+  "date_changed": null,
+  "days_in_advance": 0,
+  "value_changed": null,
+  "sender": "Noreply",
+  "send_system_notification": 0,
+  "sender_email": "noreply@erpnext.cloud",
+  "condition": "doc.paid == 0",
+  "set_property_after_alert": null,
+  "property_value": null,
+  "send_to_all_assignees": 0,
+  "message_type": "Markdown",
+  "message": "This is to notify you that Installation Note {{ doc.name }} for Customer {{ doc.customer }} is unpaid.<br>\n\n<a href=\"/app/installation-note/{{ doc.name }}\">Go to Installation Note from here </a>",
+  "attach_print": 0,
+  "print_format": null,
+  "doctype": "Notification",
+  "recipients": [
+   {
+    "receiver_by_document_field": null,
+    "receiver_by_role": "Accounts Manager",
+    "cc": null,
+    "bcc": null,
+    "condition": null
+   }
+  ]
+ }
+]

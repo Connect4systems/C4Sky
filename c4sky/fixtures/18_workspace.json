@@ -1,0 +1,162 @@
+[
+ {
+  "name": "Installation",
+  "modified": "2026-04-20 15:40:15.214551",
+  "docstatus": 0,
+  "label": "Installation",
+  "title": "Installation",
+  "sequence_id": 36.0,
+  "for_user": "",
+  "parent_page": "",
+  "module": "C4Sky",
+  "icon": "permission",
+  "indicator_color": null,
+  "restrict_to_domain": null,
+  "hide_custom": 0,
+  "public": 1,
+  "is_hidden": 0,
+  "content": "[{\"id\":\"7Albut4Bsu\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Installation</span>\",\"col\":12}},{\"id\":\"irqFsOCyB2\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Installation Note\",\"col\":3}},{\"id\":\"DiTWUGmVUu\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Opportunity\",\"col\":3}},{\"id\":\"tOenmGKFwq\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Leave Application\",\"col\":3}}]",
+  "doctype": "Workspace",
+  "links": [],
+  "charts": [],
+  "custom_blocks": [],
+  "quick_lists": [],
+  "number_cards": [],
+  "roles": [
+   {
+    "role": "Installation User"
+   }
+  ],
+  "shortcuts": [
+   {
+    "type": "DocType",
+    "link_to": "Installation Note",
+    "url": null,
+    "doc_view": "List",
+    "kanban_board": null,
+    "label": "Installation Note",
+    "icon": null,
+    "restrict_to_domain": null,
+    "report_ref_doctype": null,
+    "stats_filter": "[[\"Installation Note\",\"status\",\"=\",\"Draft\",false]]",
+    "color": "Orange",
+    "format": null
+   },
+   {
+    "type": "DocType",
+    "link_to": "Leave Application",
+    "url": null,
+    "doc_view": "List",
+    "kanban_board": null,
+    "label": "Leave Application",
+    "icon": null,
+    "restrict_to_domain": null,
+    "report_ref_doctype": null,
+    "stats_filter": "[]",
+    "color": "Grey",
+    "format": null
+   },
+   {
+    "type": "DocType",
+    "link_to": "Opportunity",
+    "url": null,
+    "doc_view": "List",
+    "kanban_board": null,
+    "label": "Opportunity",
+    "icon": null,
+    "restrict_to_domain": null,
+    "report_ref_doctype": null,
+    "stats_filter": "[]",
+    "color": "Blue",
+    "format": null
+   }
+  ]
+ },
+ {
+  "name": "Installation Manager",
+  "modified": "2026-04-27 17:08:58.125081",
+  "docstatus": 0,
+  "label": "Installation Manager",
+  "title": "Installation Manager",
+  "sequence_id": 40.0,
+  "for_user": "",
+  "parent_page": "",
+  "module": "C4Sky",
+  "icon": "color-energy-points",
+  "indicator_color": null,
+  "restrict_to_domain": null,
+  "hide_custom": 0,
+  "public": 1,
+  "is_hidden": 0,
+  "content": "[{\"id\":\"VTuiSiLafi\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Installation Manager</span>\",\"col\":12}},{\"id\":\"13A3ZcbhM6\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Leave Application\",\"col\":3}},{\"id\":\"WknpZ9oE9P\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Opportunity\",\"col\":3}},{\"id\":\"GVCO97l7Bz\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Installation Note\",\"col\":3}},{\"id\":\"zFCGCsUg11\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Installation Report\",\"col\":3}}]",
+  "doctype": "Workspace",
+  "links": [],
+  "charts": [],
+  "custom_blocks": [],
+  "quick_lists": [],
+  "number_cards": [],
+  "roles": [
+   {
+    "role": "Installation Manager"
+   }
+  ],
+  "shortcuts": [
+   {
+    "type": "DocType",
+    "link_to": "Leave Application",
+    "url": null,
+    "doc_view": "List",
+    "kanban_board": null,
+    "label": "Leave Application",
+    "icon": null,
+    "restrict_to_domain": null,
+    "report_ref_doctype": null,
+    "stats_filter": "[[\"Leave Application\",\"leave_approver\",\"=\",\"mustafa7radwan@icloud.com\",false],[\"Leave Application\",\"workflow_state\",\"=\",\"Pending Line Manager\",false]]",
+    "color": "Grey",
+    "format": null
+   },
+   {
+    "type": "DocType",
+    "link_to": "Installation Note",
+    "url": null,
+    "doc_view": "List",
+    "kanban_board": null,
+    "label": "Installation Note",
+    "icon": null,
+    "restrict_to_domain": null,
+    "report_ref_doctype": null,
+    "stats_filter": "[[\"Installation Note\",\"status\",\"=\",\"Draft\",false]]",
+    "color": "Grey",
+    "format": null
+   },
+   {
+    "type": "DocType",
+    "link_to": "Opportunity",
+    "url": null,
+    "doc_view": "List",
+    "kanban_board": null,
+    "label": "Opportunity",
+    "icon": null,
+    "restrict_to_domain": null,
+    "report_ref_doctype": null,
+    "stats_filter": "[]",
+    "color": "Blue",
+    "format": null
+   },
+   {
+    "type": "DocType",
+    "link_to": "Installation Report",
+    "url": null,
+    "doc_view": "List",
+    "kanban_board": null,
+    "label": "Installation Report",
+    "icon": null,
+    "restrict_to_domain": null,
+    "report_ref_doctype": null,
+    "stats_filter": "[]",
+    "color": "Grey",
+    "format": null
+   }
+  ]
+ }
+]

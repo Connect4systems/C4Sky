@@ -1,0 +1,455 @@
+[
+ {
+  "name": "Installation Note - Report",
+  "modified": "2025-12-12 15:24:29.978457",
+  "docstatus": 0,
+  "report_name": "Installation Note - Report",
+  "ref_doctype": "Installation Note",
+  "reference_report": null,
+  "is_standard": "No",
+  "module": "C4Sky",
+  "report_type": "Report Builder",
+  "letter_head": null,
+  "add_total_row": 0,
+  "disabled": 0,
+  "prepared_report": 0,
+  "add_translate_data": 0,
+  "timeout": 0,
+  "query": null,
+  "report_script": null,
+  "javascript": null,
+  "json": "{\"filters\":[[\"Installation Note\",\"inst_date\",\"Between\",[\"2025-12-01\",\"2025-12-31\"],false],[\"Installation Note\",\"status\",\"=\",\"Submitted\"]],\"fields\":[[\"name\",\"Installation Note\"],[\"docstatus\",\"Installation Note\"],[\"customer\",\"Installation Note\"],[\"inst_date\",\"Installation Note\"],[\"order_type\",\"Installation Note\"],[\"remarks\",\"Installation Note\"],[\"rate\",\"Installation Note Item\"],[\"employee\",\"Payroll Employee Detail\"],[\"reward\",\"Payroll Employee Detail\"],[\"status\",\"Installation Note\"]],\"order_by\":\"`tabInstallation Note`.`modified` desc\",\"add_totals_row\":0,\"page_length\":2500,\"column_widths\":{\"name\":120,\"customer\":120,\"inst_date\":120,\"order_type\":120,\"remarks\":120,\"Installation Note Item:rate\":120,\"Payroll Employee Detail:employee\":120,\"Payroll Employee Detail:reward\":120,\"status\":120},\"group_by\":null}",
+  "doctype": "Report",
+  "roles": [
+   {
+    "role": "Sales User"
+   },
+   {
+    "role": "مهندس مبيعات"
+   },
+   {
+    "role": "Sales Cordinator"
+   },
+   {
+    "role": "محاسب مبيعات"
+   },
+   {
+    "role": "التركيبات و الصيانة"
+   },
+   {
+    "role": "Support Team"
+   }
+  ],
+  "filters": [],
+  "columns": []
+ },
+ {
+  "name": "Installation Note . A",
+  "modified": "2024-01-29 13:38:22.146689",
+  "docstatus": 0,
+  "report_name": "Installation Note . A",
+  "ref_doctype": "Installation Note",
+  "reference_report": null,
+  "is_standard": "No",
+  "module": "C4Sky",
+  "report_type": "Report Builder",
+  "letter_head": "Hilook",
+  "add_total_row": 0,
+  "disabled": 0,
+  "prepared_report": 0,
+  "add_translate_data": 0,
+  "timeout": 0,
+  "query": null,
+  "report_script": null,
+  "javascript": null,
+  "json": "{\"filters\":[[\"Installation Note\",\"inst_date\",\"Between\",[\"2024-01-01\",\"2024-01-29\"],false],[\"Installation Note\",\"company\",\"=\",\"Sky Way\",false]],\"fields\":[[\"name\",\"Installation Note\"],[\"customer\",\"Installation Note\"],[\"status\",\"Installation Note\"],[\"company\",\"Installation Note\"],[\"remarks\",\"Installation Note\"],[\"inst_date\",\"Installation Note\"],[\"employee\",\"Payroll Employee Detail\"],[\"amount\",\"Installation Note Item\"]],\"order_by\":\"`tabInstallation Note`.`modified` desc\",\"add_totals_row\":0,\"page_length\":500,\"column_widths\":{\"name\":120,\"customer\":120,\"status\":120,\"company\":120,\"remarks\":120,\"inst_date\":120,\"Payroll Employee Detail:employee\":120,\"Installation Note Item:amount\":120},\"group_by\":null}",
+  "doctype": "Report",
+  "roles": [
+   {
+    "role": "Support Team"
+   },
+   {
+    "role": "التركيبات و الصيانة"
+   },
+   {
+    "role": "محاسب مبيعات"
+   },
+   {
+    "role": "Sales Cordinator"
+   },
+   {
+    "role": "مهندس مبيعات"
+   },
+   {
+    "role": "Sales User"
+   },
+   {
+    "role": "Installation User"
+   },
+   {
+    "role": "Accounts User"
+   },
+   {
+    "role": "Operation"
+   },
+   {
+    "role": "Maintenance Manager"
+   },
+   {
+    "role": "Employee Self Service"
+   }
+  ],
+  "filters": [],
+  "columns": []
+ },
+ {
+  "name": "Installation Note.A",
+  "modified": "2022-08-24 14:08:54.140730",
+  "docstatus": 0,
+  "report_name": "Installation Note.A",
+  "ref_doctype": "Installation Note",
+  "reference_report": null,
+  "is_standard": "No",
+  "module": "C4Sky",
+  "report_type": "Report Builder",
+  "letter_head": null,
+  "add_total_row": 0,
+  "disabled": 0,
+  "prepared_report": 0,
+  "add_translate_data": 0,
+  "timeout": 0,
+  "query": null,
+  "report_script": null,
+  "javascript": null,
+  "json": "{\"filters\":[[\"Installation Note\",\"company\",\"=\",\"Sky Way\"]],\"fields\":[[\"name\",\"Installation Note\"],[\"customer\",\"Installation Note\"],[\"status\",\"Installation Note\"],[\"company\",\"Installation Note\"],[\"remarks\",\"Installation Note\"],[\"inst_date\",\"Installation Note\"]],\"order_by\":\"`tabInstallation Note`.`modified` desc\",\"add_totals_row\":0,\"page_length\":1000,\"column_widths\":{\"name\":120,\"customer\":120,\"status\":120,\"company\":120,\"remarks\":120,\"inst_date\":120},\"group_by\":null}",
+  "doctype": "Report",
+  "roles": [
+   {
+    "role": "Sales User"
+   },
+   {
+    "role": "مهندس مبيعات"
+   },
+   {
+    "role": "Sales Cordinator"
+   },
+   {
+    "role": "محاسب مبيعات"
+   },
+   {
+    "role": "التركيبات و الصيانة"
+   },
+   {
+    "role": "Support Team"
+   }
+  ],
+  "filters": [],
+  "columns": []
+ },
+ {
+  "name": "Installation report view",
+  "modified": "2024-05-25 15:15:55.237194",
+  "docstatus": 0,
+  "report_name": "Installation report view",
+  "ref_doctype": "Installation Report",
+  "reference_report": null,
+  "is_standard": "No",
+  "module": "C4Sky",
+  "report_type": "Report Builder",
+  "letter_head": "No 2024",
+  "add_total_row": 0,
+  "disabled": 0,
+  "prepared_report": 0,
+  "add_translate_data": 0,
+  "timeout": 0,
+  "query": null,
+  "report_script": null,
+  "javascript": null,
+  "json": "{\"filters\":[],\"fields\":[[\"name\",\"Installation Report\"],[\"docstatus\",\"Installation Report\"],[\"customer\",\"Installation Report\"],[\"installation_note\",\"Installation Report\"],[\"manager_name\",\"Installation Report\"],[\"inst_date\",\"Installation Report\"],[\"status\",\"Installation Report\"],[\"remarks\",\"Installation Report\"]],\"order_by\":\"`tabInstallation Report`.`modified` desc\",\"add_totals_row\":0,\"page_length\":20,\"column_widths\":{\"name\":120,\"customer\":120,\"installation_note\":120,\"manager_name\":120,\"inst_date\":120,\"status\":120,\"remarks\":120},\"group_by\":null}",
+  "doctype": "Report",
+  "roles": [
+   {
+    "role": "Installation User"
+   },
+   {
+    "role": "Accounts User"
+   }
+  ],
+  "filters": [],
+  "columns": []
+ },
+ {
+  "name": "OM",
+  "modified": "2023-09-23 21:20:32.206724",
+  "docstatus": 0,
+  "report_name": "OM",
+  "ref_doctype": "Installation Note",
+  "reference_report": null,
+  "is_standard": "No",
+  "module": "C4Sky",
+  "report_type": "Report Builder",
+  "letter_head": "Hilook",
+  "add_total_row": 0,
+  "disabled": 0,
+  "prepared_report": 0,
+  "add_translate_data": 0,
+  "timeout": 0,
+  "query": null,
+  "report_script": null,
+  "javascript": null,
+  "json": "{\"filters\":[],\"fields\":[[\"name\",\"Installation Note\"],[\"docstatus\",\"Installation Note\"],[\"order_type\",\"Installation Note\"],[\"employee_name\",\"Payroll Employee Detail\"],[\"customer\",\"Installation Note\"],[\"inst_date\",\"Installation Note\"],[\"status\",\"Installation Note\"],[\"remarks\",\"Installation Note\"],[\"total_amount\",\"Installation Note\"],[\"reward\",\"Payroll Employee Detail\"]],\"order_by\":\"`tabInstallation Note`.`modified` desc\",\"add_totals_row\":0,\"page_length\":500,\"column_widths\":{\"name\":120,\"order_type\":120,\"Payroll Employee Detail:employee_name\":120,\"customer\":120,\"inst_date\":120,\"status\":120,\"remarks\":120,\"total_amount\":120,\"Payroll Employee Detail:reward\":120},\"group_by\":null}",
+  "doctype": "Report",
+  "roles": [
+   {
+    "role": "Support Team"
+   },
+   {
+    "role": "التركيبات و الصيانة"
+   },
+   {
+    "role": "محاسب مبيعات"
+   },
+   {
+    "role": "Sales Cordinator"
+   },
+   {
+    "role": "مهندس مبيعات"
+   },
+   {
+    "role": "Sales User"
+   },
+   {
+    "role": "Installation User"
+   },
+   {
+    "role": "Accounts User"
+   },
+   {
+    "role": "Employee Self Service"
+   }
+  ],
+  "filters": [],
+  "columns": []
+ },
+ {
+  "name": "Omnia Installation Note Report",
+  "modified": "2023-02-12 17:10:08.073845",
+  "docstatus": 0,
+  "report_name": "Omnia Installation Note Report",
+  "ref_doctype": "Installation Note",
+  "reference_report": null,
+  "is_standard": "No",
+  "module": "C4Sky",
+  "report_type": "Report Builder",
+  "letter_head": "Hilook",
+  "add_total_row": 0,
+  "disabled": 0,
+  "prepared_report": 0,
+  "add_translate_data": 0,
+  "timeout": 0,
+  "query": null,
+  "report_script": null,
+  "javascript": null,
+  "json": "{\"filters\":[[\"Installation Note\",\"company\",\"=\",\"Sky Way\",false]],\"fields\":[[\"name\",\"Installation Note\"],[\"docstatus\",\"Installation Note\"],[\"customer\",\"Installation Note\"],[\"inst_date\",\"Installation Note\"],[\"status\",\"Installation Note\"],[\"remarks\",\"Installation Note\"],[\"employee_name\",\"Payroll Employee Detail\"],[\"total_amount\",\"Installation Note\"],[\"reward\",\"Payroll Employee Detail\"]],\"order_by\":\"`tabInstallation Note`.`modified` desc\",\"add_totals_row\":0,\"page_length\":500,\"column_widths\":{\"name\":69,\"customer\":120,\"inst_date\":103,\"status\":120,\"remarks\":120,\"Payroll Employee Detail:employee_name\":176,\"total_amount\":120,\"Payroll Employee Detail:reward\":120},\"group_by\":null}",
+  "doctype": "Report",
+  "roles": [
+   {
+    "role": "Support Team"
+   },
+   {
+    "role": "التركيبات و الصيانة"
+   },
+   {
+    "role": "محاسب مبيعات"
+   },
+   {
+    "role": "Sales Cordinator"
+   },
+   {
+    "role": "مهندس مبيعات"
+   },
+   {
+    "role": "Sales User"
+   },
+   {
+    "role": "Installation User"
+   },
+   {
+    "role": "Accounts User"
+   }
+  ],
+  "filters": [],
+  "columns": []
+ },
+ {
+  "name": "Operation23",
+  "modified": "2023-09-23 21:19:48.022916",
+  "docstatus": 0,
+  "report_name": "Operation23",
+  "ref_doctype": "Installation Note",
+  "reference_report": null,
+  "is_standard": "No",
+  "module": "C4Sky",
+  "report_type": "Report Builder",
+  "letter_head": "Hilook",
+  "add_total_row": 0,
+  "disabled": 0,
+  "prepared_report": 0,
+  "add_translate_data": 0,
+  "timeout": 0,
+  "query": null,
+  "report_script": null,
+  "javascript": null,
+  "json": "{\"filters\":[[\"Installation Note\",\"inst_date\",\"Between\",[\"2023-09-02\",\"2023-09-21\"],false]],\"fields\":[[\"name\",\"Installation Note\"],[\"docstatus\",\"Installation Note\"],[\"inst_date\",\"Installation Note\"],[\"employee_name\",\"Payroll Employee Detail\"],[\"reward\",\"Payroll Employee Detail\"],[\"order_type\",\"Installation Note\"],[\"status\",\"Installation Note\"],[\"remarks\",\"Installation Note\"],[\"total_amount\",\"Installation Note\"],[\"customer\",\"Installation Note\"]],\"order_by\":\"`tabInstallation Note`.`modified` desc\",\"add_totals_row\":0,\"page_length\":500,\"column_widths\":{\"name\":31,\"inst_date\":120,\"Payroll Employee Detail:employee_name\":120,\"Payroll Employee Detail:reward\":120,\"order_type\":120,\"status\":120,\"remarks\":120,\"total_amount\":120,\"customer\":120},\"group_by\":null}",
+  "doctype": "Report",
+  "roles": [
+   {
+    "role": "Support Team"
+   },
+   {
+    "role": "التركيبات و الصيانة"
+   },
+   {
+    "role": "محاسب مبيعات"
+   },
+   {
+    "role": "Sales Cordinator"
+   },
+   {
+    "role": "مهندس مبيعات"
+   },
+   {
+    "role": "Sales User"
+   },
+   {
+    "role": "Installation User"
+   },
+   {
+    "role": "Accounts User"
+   },
+   {
+    "role": "Employee Self Service"
+   }
+  ],
+  "filters": [],
+  "columns": []
+ },
+ {
+  "name": "Tarek",
+  "modified": "2023-09-26 13:47:42.214720",
+  "docstatus": 0,
+  "report_name": "Tarek",
+  "ref_doctype": "Installation Note",
+  "reference_report": null,
+  "is_standard": "No",
+  "module": "C4Sky",
+  "report_type": "Report Builder",
+  "letter_head": "Hilook",
+  "add_total_row": 0,
+  "disabled": 0,
+  "prepared_report": 0,
+  "add_translate_data": 0,
+  "timeout": 0,
+  "query": null,
+  "report_script": null,
+  "javascript": null,
+  "json": "{\"filters\":[],\"fields\":[[\"name\",\"Installation Note\"],[\"docstatus\",\"Installation Note\"],[\"customer\",\"Installation Note\"],[\"order_type\",\"Installation Note\"],[\"status\",\"Installation Note\"],[\"remarks\",\"Installation Note\"],[\"employee_name\",\"Payroll Employee Detail\"],[\"reward\",\"Payroll Employee Detail\"]],\"order_by\":\"`tabInstallation Note`.`modified` desc\",\"add_totals_row\":0,\"page_length\":20,\"column_widths\":{\"name\":120,\"customer\":120,\"order_type\":120,\"status\":120,\"remarks\":120,\"Payroll Employee Detail:employee_name\":120,\"Payroll Employee Detail:reward\":120},\"group_by\":null}",
+  "doctype": "Report",
+  "roles": [
+   {
+    "role": "Support Team"
+   },
+   {
+    "role": "التركيبات و الصيانة"
+   },
+   {
+    "role": "محاسب مبيعات"
+   },
+   {
+    "role": "Sales Cordinator"
+   },
+   {
+    "role": "مهندس مبيعات"
+   },
+   {
+    "role": "Sales User"
+   },
+   {
+    "role": "Installation User"
+   },
+   {
+    "role": "Accounts User"
+   },
+   {
+    "role": "Operation"
+   },
+   {
+    "role": "Maintenance Manager"
+   },
+   {
+    "role": "Employee Self Service"
+   }
+  ],
+  "filters": [],
+  "columns": []
+ },
+ {
+  "name": "bahaa",
+  "modified": "2023-09-06 15:06:49.000345",
+  "docstatus": 0,
+  "report_name": "bahaa",
+  "ref_doctype": "Installation Note",
+  "reference_report": null,
+  "is_standard": "No",
+  "module": "C4Sky",
+  "report_type": "Report Builder",
+  "letter_head": "Hilook",
+  "add_total_row": 0,
+  "disabled": 0,
+  "prepared_report": 0,
+  "add_translate_data": 0,
+  "timeout": 0,
+  "query": null,
+  "report_script": null,
+  "javascript": null,
+  "json": "{\"filters\":[[\"Installation Note\",\"inst_date\",\"Between\",[\"2023-09-02\",\"2023-09-05\"],false]],\"fields\":[[\"name\",\"Installation Note\"],[\"docstatus\",\"Installation Note\"],[\"order_type\",\"Installation Note\"],[\"employee_name\",\"Payroll Employee Detail\"],[\"customer\",\"Installation Note\"],[\"inst_date\",\"Installation Note\"],[\"status\",\"Installation Note\"],[\"remarks\",\"Installation Note\"],[\"total_amount\",\"Installation Note\"]],\"order_by\":\"`tabInstallation Note`.`modified` desc\",\"add_totals_row\":0,\"page_length\":500,\"column_widths\":{\"name\":31,\"order_type\":120,\"Payroll Employee Detail:employee_name\":120,\"customer\":120,\"inst_date\":120,\"status\":120,\"remarks\":120,\"total_amount\":120},\"group_by\":null}",
+  "doctype": "Report",
+  "roles": [
+   {
+    "role": "Support Team"
+   },
+   {
+    "role": "التركيبات و الصيانة"
+   },
+   {
+    "role": "محاسب مبيعات"
+   },
+   {
+    "role": "Sales Cordinator"
+   },
+   {
+    "role": "مهندس مبيعات"
+   },
+   {
+    "role": "Sales User"
+   },
+   {
+    "role": "Installation User"
+   },
+   {
+    "role": "Accounts User"
+   },
+   {
+    "role": "Operation"
+   },
+   {
+    "role": "Employee Self Service"
+   },
+   {
+    "role": "Maintenance Manager"
+   }
+  ],
+  "filters": [],
+  "columns": []
+ }
+]

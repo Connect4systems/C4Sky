@@ -1,0 +1,30 @@
+[
+ {
+  "name": "Daily Installation Team",
+  "modified": "2024-05-22 20:56:41.065279",
+  "docstatus": 0,
+  "dashboard_name": "Daily Installation Team",
+  "is_default": 0,
+  "is_standard": 0,
+  "module": "C4Sky",
+  "chart_options": null,
+  "doctype": "Dashboard",
+  "cards": [
+   {
+    "card": "Islam Riad"
+   },
+   {
+    "card": "Installation Report"
+   },
+   {
+    "card": "حمدى حنفى"
+   }
+  ],
+  "charts": [
+   {
+    "chart": "Installation Report",
+    "width": "Full"
+   }
+  ]
+ }
+]

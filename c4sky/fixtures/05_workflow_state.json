@@ -1,0 +1,38 @@
+[
+ {
+  "name": "Draft",
+  "modified": "2019-09-05 16:48:48.524312",
+  "docstatus": 0,
+  "workflow_state_name": "Draft",
+  "icon": "",
+  "style": "Primary",
+  "doctype": "Workflow State"
+ },
+ {
+  "name": "Finished",
+  "modified": "2022-04-06 11:04:59.139625",
+  "docstatus": 0,
+  "workflow_state_name": "Finished",
+  "icon": "",
+  "style": "Success",
+  "doctype": "Workflow State"
+ },
+ {
+  "name": "Not Finished",
+  "modified": "2022-04-06 11:05:13.646344",
+  "docstatus": 0,
+  "workflow_state_name": "Not Finished ",
+  "icon": "",
+  "style": "Danger",
+  "doctype": "Workflow State"
+ },
+ {
+  "name": "Pending",
+  "modified": "2019-09-02 15:52:55.713889",
+  "docstatus": 0,
+  "workflow_state_name": "Pending",
+  "icon": "question-sign",
+  "style": "",
+  "doctype": "Workflow State"
+ }
+]

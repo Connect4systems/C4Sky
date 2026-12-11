@@ -243,7 +243,9 @@ app_license = "mit"
 # }
 
 
-# Installation Note customizations and automatic creation.
+# Installation configuration is synced from numbered fixtures in dependency order.
+# Use c4sky.configuration.export_configuration to retain that order when re-exporting.
+# Installation Note automatic creation.
 required_apps = ["erpnext", "hrms"]
 doc_events = {
     "Sales Order": {"on_submit": "c4sky.installation.on_sales_order_submit"},

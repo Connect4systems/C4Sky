@@ -1,0 +1,101 @@
+[
+ {
+  "name": "Installation Note",
+  "modified": "2022-05-28 14:55:40.798712",
+  "docstatus": 0,
+  "workflow_name": "Installation Note",
+  "document_type": "Installation Note",
+  "is_active": 0,
+  "override_status": 0,
+  "send_email_alert": 1,
+  "workflow_state_field": "workflow_state",
+  "workflow_data": null,
+  "doctype": "Workflow",
+  "transitions": [
+   {
+    "state": "Draft",
+    "action": "Approve",
+    "next_state": "Pending",
+    "allowed": "Sales Cordinator",
+    "allow_self_approval": 1,
+    "send_email_to_creator": 0,
+    "condition": null,
+    "workflow_builder_id": null
+   },
+   {
+    "state": "Pending",
+    "action": "Approve",
+    "next_state": "Finished",
+    "allowed": "Sales Cordinator",
+    "allow_self_approval": 1,
+    "send_email_to_creator": 0,
+    "condition": null,
+    "workflow_builder_id": null
+   },
+   {
+    "state": "Pending",
+    "action": "Reject",
+    "next_state": "Not Finished",
+    "allowed": "Sales Cordinator",
+    "allow_self_approval": 1,
+    "send_email_to_creator": 0,
+    "condition": null,
+    "workflow_builder_id": null
+   }
+  ],
+  "states": [
+   {
+    "state": "Draft",
+    "doc_status": "0",
+    "update_field": null,
+    "update_value": null,
+    "is_optional_state": 0,
+    "avoid_status_override": 0,
+    "next_action_email_template": null,
+    "allow_edit": "All",
+    "send_email": 1,
+    "message": null,
+    "workflow_builder_id": null
+   },
+   {
+    "state": "Pending",
+    "doc_status": "0",
+    "update_field": null,
+    "update_value": null,
+    "is_optional_state": 0,
+    "avoid_status_override": 0,
+    "next_action_email_template": null,
+    "allow_edit": "Sales Cordinator",
+    "send_email": 1,
+    "message": null,
+    "workflow_builder_id": null
+   },
+   {
+    "state": "Finished",
+    "doc_status": "1",
+    "update_field": null,
+    "update_value": null,
+    "is_optional_state": 0,
+    "avoid_status_override": 0,
+    "next_action_email_template": null,
+    "allow_edit": "Sales Cordinator",
+    "send_email": 1,
+    "message": null,
+    "workflow_builder_id": null
+   },
+   {
+    "state": "Not Finished",
+    "doc_status": "0",
+    "update_field": null,
+    "update_value": null,
+    "is_optional_state": 0,
+    "avoid_status_override": 0,
+    "next_action_email_template": null,
+    "allow_edit": "Sales Cordinator",
+    "send_email": 1,
+    "message": null,
+    "workflow_builder_id": null
+   }
+  ]
+ }
+]
