@@ -33,7 +33,7 @@ def get_source(name, report_type):
 @frappe.whitelist()
 def get_inspection_details(installation_note):
 	note = get_source(installation_note, "Inspection Report")
-	return inspection_details(note)
+	return {**inspection_details(note), "technicians": inspection_technicians(note)}
 
 
 @frappe.whitelist()
@@ -42,8 +42,24 @@ def make_inspection_report(source_name, target_doc=None):
 	note = get_source(source_name, "Inspection Report")
 	report = frappe.new_doc("Inspection Report")
 	report.check_permission("create")
-	report.update({"installation_note": note.name, **inspection_details(note)})
+	report.update(
+		{
+			"installation_note": note.name,
+			**inspection_details(note),
+			"technicians": inspection_technicians(note),
+		}
+	)
 	return report
+
+
+def inspection_technicians(note):
+	seen = set()
+	team = []
+	for row in note.get("installation_team_table") or []:
+		if row.get("employee") and row.employee not in seen:
+			team.append({"employee": row.employee, "employee_name": row.get("employee_name")})
+			seen.add(row.employee)
+	return team
 
 
 def inspection_details(note):
@@ -76,6 +92,8 @@ def validate_inspection_report(doc, method=None):
 	):
 		frappe.throw(_("Recording device and network details are only available for camera inspections."))
 	doc.update(inspection_details(note))
+	if not doc.get("technicians") and (not previous or previous.get("status") in (None, "Draft", "مسودة")):
+		doc.update({"technicians": inspection_technicians(note)})
 	for table in (*TABLE_TYPES, "technicians"):
 		for row in doc.get(table) or []:
 			for field in ("qty", "length", "width", "incentive"):

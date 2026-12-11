@@ -105,6 +105,32 @@ class TestInspectionLogic(unittest.TestCase):
 		self.assertEqual(result["mobile"], "01012345678")
 		report.check_permission.assert_called_once_with("create")
 
+	def test_creation_and_source_details_fetch_unique_note_technicians(self):
+		self.note["installation_team_table"] = [
+			Record(employee="EMP-1", employee_name="Technician One"),
+			Record(employee="EMP-1", employee_name="Duplicate"),
+			Record(employee="EMP-2", employee_name="Technician Two"),
+			Record(employee=None),
+		]
+		expected = [
+			{"employee": "EMP-1", "employee_name": "Technician One"},
+			{"employee": "EMP-2", "employee_name": "Technician Two"},
+		]
+		self.assertEqual(self.module.get_inspection_details("INS-001")["technicians"], expected)
+		report = Record(check_permission=Mock())
+		self.frappe.new_doc = Mock(return_value=report)
+		self.assertEqual(self.module.make_inspection_report("INS-001")["technicians"], expected)
+		doc = self.report()
+		self.module.validate_inspection_report(doc)
+		self.assertEqual(doc["technicians"], expected)
+
+	def test_refetch_does_not_replace_reviewed_team_or_signatures(self):
+		self.note["installation_team_table"] = [Record(employee="EMP-1")]
+		doc = self.report(technicians=[Record(employee="EMP-2", signature="saved-signature")])
+		self.module.validate_inspection_report(doc)
+		self.assertEqual(doc["technicians"][0]["employee"], "EMP-2")
+		self.assertEqual(doc["technicians"][0]["signature"], "saved-signature")
+
 	def test_every_inspection_table_matches_its_type(self):
 		for table, allowed_type in self.module.TABLE_TYPES.items():
 			for inspection_type in self.module.INSPECTION_TYPES:

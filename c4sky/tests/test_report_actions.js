@@ -159,12 +159,16 @@ async function main() {
 	inspectionEvents.setup(report);
 	assert.equal(report.query().filters.order_type, "معاينة");
 	inspectionEvents.onload(report);
-	inspection.context.frappe.call = async () => ({ message: { inspection_type: "شاتر", mobile: "01012345678" } });
+	inspection.context.frappe.call = async () => ({ message: { inspection_type: "شاتر", mobile: "01012345678",
+		technicians: [{ employee: "EMP-1", employee_name: "Technician One" }] } });
 	report.new_record = true;
 	report.trigger = (event) => inspectionEvents[event](report);
 	await inspectionEvents.onload(report);
 	assert.equal(report.doc.inspection_type, "شاتر");
+	assert.equal(report.doc.technicians[0].employee, "EMP-1");
+	report.doc.technicians[0].signature = "saved-signature";
 	await inspectionEvents.installation_note(report);
+	assert.equal(report.doc.technicians[0].signature, "saved-signature");
 	assert.equal(report.doc.inspection_type, "شاتر");
 	assert.equal(report.doc.mobile, "01012345678");
 	report.doc.installation_note = "INS-002";

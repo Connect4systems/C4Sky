@@ -18,6 +18,10 @@ skips only ERPNext's empty-table check for that order type. Other standard
 validations remain active, and any item rows supplied must still be valid.
 Creating an inspection uses a mapped document so its Installation Note link,
 inspection type and customer details are populated before opening the form.
+Creation also copies unique Employees from the Installation Note's Installation
+Team Table into Inspection Report's Technicians table. Direct creation and empty
+Draft reports fetch the same team; existing technician rows and signatures are
+preserved when refreshing source details.
 
 Inspection Report fetches the customer, customer name, mobile from
 `Customer.رقم_الموبيل`, address and company. Its read-only inspection type comes

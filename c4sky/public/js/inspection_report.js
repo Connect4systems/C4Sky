@@ -10,7 +10,8 @@ frappe.ui.form.on("Inspection Report", {
 	onload(frm) {
 		frm._inspection_source = frm.doc.installation_note;
 		frm._inspection_type = frm.doc.inspection_type;
-		if (frm.is_new() && frm.doc.installation_note) {
+		const empty_draft = !(frm.doc.technicians || []).length && ["Draft", "مسودة"].includes(frm.doc.status);
+		if ((frm.is_new() || empty_draft) && frm.doc.installation_note) {
 			return frm.trigger("installation_note");
 		}
 	},
@@ -36,7 +37,11 @@ frappe.ui.form.on("Inspection Report", {
 				return;
 			}
 		}
-		await frm.set_value(message);
+		const { technicians, ...details } = message;
+		await frm.set_value(details);
+		if (technicians && (!(frm.doc.technicians || []).length || (frm.is_new() && frm._inspection_source !== source))) {
+			await frm.set_value("technicians", technicians);
+		}
 		frm._inspection_source = source;
 		frm._inspection_type = message.inspection_type;
 	},
