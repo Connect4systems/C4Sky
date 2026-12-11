@@ -837,6 +837,12 @@ class TestInstallationWorkflow(unittest.TestCase):
 		)
 		migration.execute()
 		self.assertEqual(self.report.technicians[0].travel_time, 1)
+		# Incomplete and not-started rows must survive MariaDB NOT NULL numeric columns.
+		for row in self.report.technicians:
+			for field in (*self.workflow.DURATIONS, "visit_assigned", "manually_corrected"):
+				self.assertIsNotNone(row.get(field), field)
+		self.assertEqual(self.report.technicians[0].working_hours, 0)
+		self.assertIsNone(self.report.technicians[0].get("site_finish"))
 		self.assertEqual(self.report.technicians[0].visit_status, "In Progress")
 		self.assertIn(("Inspection Report", "REP-1", "tech1"), self.shares)
 		self.assertEqual(self.shares[("Inspection Report", "REP-1", "tech1")]["write"], 1)

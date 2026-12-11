@@ -118,6 +118,11 @@ def execute():
 				)
 				if not row.visit_user:
 					row.visit_assigned = 0
+				# Direct database writes bypass Document's numeric default conversion.
+				# Missing milestones stay empty; their uncalculated durations persist as zero.
+				for field in (*DURATIONS, "visit_assigned", "manually_corrected"):
+					if row.get(field) is None:
+						row.set(field, 0)
 				if row.is_new():
 					row.db_insert()
 				else:
