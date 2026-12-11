@@ -44,6 +44,8 @@ async function apply_order_type_item(frm) {
 function update_report_actions(frm) {
 	// Run after the site's fixture scripts have added their existing buttons.
 	frappe.after_ajax(() => {
+		frm.remove_custom_button(__("Checkin"), __("Create"));
+		frm.remove_custom_button(__("Project Attendance"), __("Create"));
 		frm.remove_custom_button(__("Installation Report"), __("Create"));
 		frm.remove_custom_button(__("Inspection Report"), __("Create"));
 		frm.toggle_display("custom_insptype", frm.doc.order_type === "معاينة");

@@ -34,8 +34,9 @@ inspection types; create another report to preserve the existing inspection.
 | شاتر | معاينة شاتر.pdf | Item, operation, internal/external box, length/width in cm, sheet type, color, جلسات, quantity, notes |
 | اخري | محضر لعمل معاينااات 2024.pdf | General category, item description, type/model, quantity, notes |
 
-Visit times, technician signatures/incentives, manager signature and customer
-receipt signature follow the common fields in the supplied forms. Multiple
+Visit times now come from report-specific GPS captures; see [REPORT_VISITS.md](REPORT_VISITS.md).
+Technician signatures/incentives, manager signature and customer receipt signature
+follow the common fields in the supplied forms. Multiple
 technicians can be entered instead of limiting the form to four signature slots.
 The ambiguous `جلسات` label is retained as free text pending a precise definition.
 Models, sizes and unusual specifications stay free text. Dropdowns include other
@@ -58,8 +59,9 @@ client behavior checks with `node c4sky/tests/test_report_actions.js`.
 
 This change is prepared locally. On an isolated Frappe 15 site, run
 `bench --site <site> migrate` and `bench build --app c4sky`, then clear the site
-cache. Numbered fixtures create the inspection DocTypes and selector; app hooks
-provide client scripts and server validation. Verify all four inspection types
+cache. Numbered fixtures create the inspection DocTypes, selector and report
+Client Scripts; app hooks provide the Installation Note script and server validation.
+Verify all four inspection types
 using an installer account on an actual phone, including row editing and
 signatures, before production deployment. Existing reports remain readable;
 saving an Installation Report now requires a linked installation/maintenance

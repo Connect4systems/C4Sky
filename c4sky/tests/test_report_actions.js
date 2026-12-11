@@ -62,7 +62,7 @@ function form(order_type, overrides = {}) {
 async function main() {
 	const legacy = JSON.parse(fs.readFileSync(path.join(__dirname, "../fixtures/08_client_script.json"), "utf8"));
 	for (const script of legacy) new vm.Script(script.script, { filename: script.name });
-	for (const script of legacy) {
+	for (const script of legacy.filter((script) => script.dt === "Installation Note")) {
 		const validators = [];
 		const { frm: emptyInspection } = form("معاينة");
 		vm.runInNewContext(script.script, {

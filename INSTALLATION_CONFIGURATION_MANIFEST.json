@@ -29,14 +29,14 @@
  ],
  "counts": {
   "Role": 13,
-  "DocType": 10,
+  "DocType": 11,
   "Custom Field": 29,
   "Property Setter": 33,
   "Custom DocPerm": 14,
   "Workflow State": 4,
   "Workflow Action Master": 2,
   "Workflow": 1,
-  "Client Script": 2,
+  "Client Script": 4,
   "Print Format": 1,
   "Notification": 1,
   "Web Form": 1,
@@ -1069,6 +1069,30 @@
    "name": "Installation Note-custom_insptype-depends_on",
    "source_module": "C4Sky",
    "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "DocType",
+   "name": "Report Visit Log",
+   "source_module": "C4Sky",
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Client Script",
+   "name": "C4Sky Inspection Report",
+   "source_module": "C4Sky",
+   "enabled": 1,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Client Script",
+   "name": "C4Sky Installation Report",
+   "source_module": "C4Sky",
+   "enabled": 1,
    "disabled": null,
    "is_active": null
   }

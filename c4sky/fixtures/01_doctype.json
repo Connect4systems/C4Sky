@@ -3760,6 +3760,21 @@
     "placeholder": null
    },
    {
+    "fieldname": "visit_section",
+    "label": "أوقات الزيارة والموقع",
+    "fieldtype": "Section Break"
+   },
+   {
+    "fieldname": "visit_tracking",
+    "label": "سجل الزيارة",
+    "fieldtype": "HTML",
+    "read_only": 1
+   },
+   {
+    "fieldname": "visit_section_end",
+    "fieldtype": "Section Break"
+   },
+   {
     "fieldname": "item_details",
     "label": "",
     "oldfieldname": null,
@@ -4147,19 +4162,31 @@
     "fieldtype": "Section Break"
    },
    {
+    "fieldname": "visit_tracking",
+    "label": "سجل الزيارة",
+    "fieldtype": "HTML",
+    "read_only": 1
+   },
+   {
     "fieldname": "departure_time",
     "label": "وقت التحرك من الشركة",
-    "fieldtype": "Time"
+    "fieldtype": "Time",
+    "read_only": 1,
+    "hidden": 1
    },
    {
     "fieldname": "arrival_time",
     "label": "وقت الوصول للعمل",
-    "fieldtype": "Time"
+    "fieldtype": "Time",
+    "read_only": 1,
+    "hidden": 1
    },
    {
     "fieldname": "completion_time",
     "label": "وقت الانتهاء من العمل",
-    "fieldtype": "Time"
+    "fieldtype": "Time",
+    "read_only": 1,
+    "hidden": 1
    },
    {
     "fieldname": "notes_section",
@@ -4234,6 +4261,112 @@
     "write": 1,
     "create": 1,
     "print": 1,
+    "report": 1
+   }
+  ]
+ },
+ {
+  "doctype": "DocType",
+  "name": "Report Visit Log",
+  "module": "C4Sky",
+  "custom": 1,
+  "autoname": "hash",
+  "allow_rename": 0,
+  "allow_import": 0,
+  "sort_field": "recorded_at",
+  "sort_order": "DESC",
+  "fields": [
+   {
+    "fieldname": "report_type",
+    "label": "نوع التقرير",
+    "fieldtype": "Link",
+    "read_only": 1,
+    "options": "DocType",
+    "reqd": 1,
+    "in_list_view": 1
+   },
+   {
+    "fieldname": "report",
+    "label": "التقرير",
+    "fieldtype": "Dynamic Link",
+    "read_only": 1,
+    "options": "report_type",
+    "reqd": 1,
+    "in_list_view": 1,
+    "search_index": 1
+   },
+   {
+    "fieldname": "event",
+    "label": "الحدث",
+    "fieldtype": "Select",
+    "read_only": 1,
+    "options": "departure\narrival\ncompletion",
+    "reqd": 1,
+    "in_list_view": 1
+   },
+   {
+    "fieldname": "recorded_at",
+    "label": "التاريخ والوقت",
+    "fieldtype": "Datetime",
+    "read_only": 1,
+    "reqd": 1,
+    "in_list_view": 1
+   },
+   {
+    "fieldname": "captured_by",
+    "label": "المستخدم",
+    "fieldtype": "Link",
+    "read_only": 1,
+    "options": "User",
+    "reqd": 1,
+    "in_list_view": 1,
+    "search_index": 1
+   },
+   {
+    "fieldname": "employee",
+    "label": "الموظف",
+    "fieldtype": "Link",
+    "read_only": 1,
+    "options": "Employee"
+   },
+   {
+    "fieldname": "latitude",
+    "label": "خط العرض",
+    "fieldtype": "Float",
+    "read_only": 1,
+    "precision": "7",
+    "reqd": 1
+   },
+   {
+    "fieldname": "longitude",
+    "label": "خط الطول",
+    "fieldtype": "Float",
+    "read_only": 1,
+    "precision": "7",
+    "reqd": 1
+   },
+   {
+    "fieldname": "accuracy",
+    "label": "دقة الموقع بالمتر",
+    "fieldtype": "Float",
+    "read_only": 1,
+    "precision": "2",
+    "non_negative": 1
+   },
+   {
+    "fieldname": "event_key",
+    "label": "Event Key",
+    "fieldtype": "Data",
+    "read_only": 1,
+    "unique": 1,
+    "hidden": 1,
+    "reqd": 1
+   }
+  ],
+  "permissions": [
+   {
+    "role": "System Manager",
+    "read": 1,
     "report": 1
    }
   ]
