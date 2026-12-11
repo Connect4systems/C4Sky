@@ -28,7 +28,7 @@ function setup(doctype = "Inspection Report") {
 		},
 	};
 	const context = {
-		c4sky: { report_visits: {} },
+		c4sky: { report_visits: {}, report_workflow: {} },
 		__: (value) => value,
 		navigator: { geolocation: { getCurrentPosition(success, failure, options) {
 			state.gps_calls += 1;

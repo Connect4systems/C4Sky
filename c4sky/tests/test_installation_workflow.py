@@ -3,6 +3,8 @@
 import copy
 import importlib.util
 import json
+import re
+import sqlite3
 import sys
 import types
 import unittest
@@ -43,6 +45,7 @@ class TestInstallationWorkflow(unittest.TestCase):
 		self.frappe.whitelist = lambda **kwargs: lambda fn: fn
 		self.frappe.validate_and_sanitize_search_inputs = lambda fn: fn
 		self.frappe.PermissionError = PermissionError
+		self.frappe.ValidationError = ValueError
 		self.frappe.session = Record(user="manager")
 		self.roles = {
 			"manager": ["Installation Manager"],
@@ -62,7 +65,10 @@ class TestInstallationWorkflow(unittest.TestCase):
 		self.logs = []
 		self.corrections = []
 		self.assignments = []
+		self.shares = {}
+		self.todos = {}
 		self.totals = []
+		self.inspection_totals = []
 		self.query_rows = []
 		self.frappe.db = Record(
 			sql=Mock(side_effect=self.sql),
@@ -83,20 +89,57 @@ class TestInstallationWorkflow(unittest.TestCase):
 		)
 		utils.now_datetime = lambda: self.now
 		assign = types.ModuleType("frappe.desk.form.assign_to")
-		assign.add = lambda values: self.assignments.append(values)
+
+		def add_assignment(values):
+			self.assignments.append(values)
+			for user in values["assign_to"]:
+				name = f"TODO-{user}"
+				self.todos[name] = Record(
+					name=name,
+					reference_type=values["doctype"],
+					reference_name=values["name"],
+					allocated_to=user,
+					status="Open",
+					save=Mock(),
+				)
+
+		assign.add = add_assignment
+		share = types.ModuleType("frappe.share")
+
+		def grant(doctype, name, **kwargs):
+			self.workflow.validate_report_share(Record(share_doctype=doctype, share_name=name, **kwargs))
+			self.shares[(doctype, name, kwargs["user"])] = kwargs
+
+		share.add_docshare = grant
+		share.remove = lambda dt, name, user, **kwargs: self.shares.pop((dt, name, user), None)
 		self.patcher = patch.dict(
-			sys.modules, {"frappe": self.frappe, "frappe.utils": utils, "frappe.desk.form.assign_to": assign}
+			sys.modules,
+			{
+				"frappe": self.frappe,
+				"frappe.utils": utils,
+				"frappe.desk.form.assign_to": assign,
+				"frappe.share": share,
+			},
 		)
 		self.patcher.start()
 		self.addCleanup(self.patcher.stop)
 		self.workflow = self.load("_installation_workflow_test", APP / "installation_workflow.py")
 		self.visits = self.load("_installation_visits_test", APP / "report_visits.py")
+		self.source = Document(company="Company", installation_team_table=[])
+		source_module = types.ModuleType("c4sky.inspection")
+		source_module.get_source = Mock(side_effect=lambda *args, **kwargs: self.source)
 		self.module_patcher = patch.dict(
-			sys.modules, {"c4sky.installation_workflow": self.workflow, "c4sky.report_visits": self.visits}
+			sys.modules,
+			{
+				"c4sky.installation_workflow": self.workflow,
+				"c4sky.report_visits": self.visits,
+				"c4sky.inspection": source_module,
+			},
 		)
 		self.module_patcher.start()
 		self.addCleanup(self.module_patcher.stop)
 		self.report = Document(
+			doctype="Installation Report",
 			name="REP-1",
 			installation_note="NOTE-1",
 			company="Company",
@@ -132,13 +175,13 @@ class TestInstallationWorkflow(unittest.TestCase):
 
 	def sql(self, query, values=None, **kwargs):
 		if "select t.employee, t.working_hours" in query:
-			return self.totals
+			return self.inspection_totals if "tabInspection Technician" in query else self.totals
 		if "select t.employee, t.employee_name" in query:
 			return self.query_rows
 		return [("REP-1",)]
 
 	def get_value(self, doctype, name, field):
-		if doctype == "Installation Report":
+		if doctype in ("Installation Report", "Inspection Report"):
 			return self.report.installation_note
 		if doctype == "User":
 			return 1
@@ -150,13 +193,21 @@ class TestInstallationWorkflow(unittest.TestCase):
 	def get_all(self, doctype, filters=None, **kwargs):
 		if doctype == "Report Visit Log":
 			return [log for log in self.logs if all(log.get(key) == value for key, value in filters.items())]
+		if doctype == "ToDo":
+			return [
+				row.name
+				for row in self.todos.values()
+				if all(row.get(key) == value for key, value in filters.items())
+			]
 		return []
 
 	def get_doc(self, *args, **kwargs):
 		if args[0] == "Employee":
 			return self.employees[args[1]]
-		if args[0] == "Installation Report":
+		if args[0] in ("Installation Report", "Inspection Report"):
 			return self.report
+		if args[0] == "ToDo":
+			return self.todos[args[1]]
 		if args[0] == "Installation Note":
 			return self.note
 		if isinstance(args[0], dict):
@@ -175,7 +226,7 @@ class TestInstallationWorkflow(unittest.TestCase):
 		raise AssertionError(args)
 
 	def capture(self, event):
-		return self.visits.capture_report_visit("Installation Report", self.report.name, event, 30, 31, 5)
+		return self.visits.capture_report_visit(self.report.doctype, self.report.name, event, 30, 31, 5)
 
 	def test_order_validates_users_confirms_team_and_assigns_once(self):
 		self.workflow.order_report("REP-1")
@@ -256,7 +307,7 @@ class TestInstallationWorkflow(unittest.TestCase):
 
 	def test_capture_requires_order_assignment_valid_gps_and_event_sequence(self):
 		self.frappe.session.user = "tech1"
-		with self.assertRaises(ValueError):
+		with self.assertRaises(PermissionError):
 			self.capture("departure")
 		self.frappe.session.user = "manager"
 		self.workflow.order_report("REP-1")
@@ -411,12 +462,385 @@ class TestInstallationWorkflow(unittest.TestCase):
 		]
 		self.assertEqual(
 			self.workflow.note_totals("NOTE-1"),
-			[{"employee": "EMP-1", "working_hours": 6.5, "travel_time": 1.5, "total_time": 8}],
+			[{"employee": "EMP-1", "working_hours": 6.5, "travel_time": 1.5, "total_time": 8, "reward": 0}],
 		)
 		query = self.frappe.db.sql.call_args.args[0]
 		self.assertIn("for update", query)
-		self.assertIn("r.docstatus != 2", query)
-		self.assertIn("t.parentfield='installation_team'", query)
+		self.assertIn("r.docstatus=1", query)
+		self.assertIn("t.parentfield=%s", query)
+
+	def test_inspection_order_grants_read_write_and_tracks_two_workers_independently(self):
+		self.report.doctype = "Inspection Report"
+		self.report.technicians = self.report.pop("installation_team")
+		self.workflow.order_report("REP-1", report_type="Inspection Report")
+		for user in ("tech1", "tech2"):
+			share = self.shares[("Inspection Report", "REP-1", user)]
+			self.assertEqual((share["read"], share["write"], share["submit"], share["share"]), (1, 1, 0, 0))
+		self.assertTrue(all(a["doctype"] == "Inspection Report" for a in self.assignments))
+		self.frappe.session.user = "tech1"
+		for event in ("departure", "arrival", "completion"):
+			self.now += timedelta(minutes=30)
+			self.capture(event)
+		self.assertEqual(self.report.status, "In Progress")
+		self.frappe.session.user = "tech2"
+		for event in ("departure", "arrival", "completion"):
+			self.now += timedelta(minutes=15)
+			self.capture(event)
+		self.assertEqual(self.report.status, "Finished")
+		self.assertEqual(self.report.technicians[0].working_hours, 0.5)
+		self.assertEqual(self.report.technicians[1].working_hours, 0.25)
+		self.assertTrue(all(log.report_type == "Inspection Report" for log in self.logs))
+		self.frappe.session.user = "manager"
+		self.workflow.review_rewards(
+			"REP-1",
+			[{"employee": "EMP-1", "reward": 75}],
+			"Manager approval",
+			report_type="Inspection Report",
+		)
+		self.assertEqual(self.report.technicians[0].incentive, 75)
+		self.assertEqual(self.corrections[-1].report_type, "Inspection Report")
+		self.assertEqual(self.corrections[-1].report, "REP-1")
+		self.workflow.submit_report(self.report)
+		self.assertEqual(self.report.status, "Submitted")
+
+	def test_revoke_removes_share_and_denies_read_write_and_events(self):
+		self.workflow.order_report("REP-1")
+		self.workflow.manage_technicians("REP-1", ["EMP-2"], "Reassign")
+		self.assertNotIn(("Installation Report", "REP-1", "tech1"), self.shares)
+		for action in ("read", "write", "submit"):
+			self.assertFalse(self.workflow.report_permission(self.report, "tech1", action))
+		self.frappe.session.user = "tech1"
+		with self.assertRaises(PermissionError):
+			self.visits.get_report_visits("Installation Report", "REP-1")
+
+	def test_manager_can_remove_every_technician_then_reassign_after_order(self):
+		self.workflow.order_report("REP-1")
+		self.frappe.session.user = "tech1"
+		self.capture("departure")
+		self.frappe.session.user = "manager"
+		self.workflow.manage_technicians("REP-1", [], "Remove current team pending reassignment")
+		self.assertEqual(self.shares, {})
+		self.assertEqual(len(self.report.installation_team), 2)
+		self.assertEqual(len(self.logs), 1)
+		with self.assertRaises(ValueError):
+			self.workflow.submit_report(self.report)
+		self.workflow.correct_technician(
+			"REP-1",
+			"EMP-1",
+			"Finished",
+			"2026-12-11 08:00:00",
+			"2026-12-11 09:00:00",
+			"2026-12-11 13:00:00",
+			"Review retained visit",
+		)
+		self.assertEqual(self.report.installation_team[0].working_hours, 4)
+		self.workflow.manage_technicians("REP-1", ["EMP-2"], "Assign replacement team")
+		self.assertIn(("Installation Report", "REP-1", "tech2"), self.shares)
+		self.assertNotIn(("Installation Report", "REP-1", "tech1"), self.shares)
+
+	def test_stale_or_manual_shares_cannot_grant_unassigned_access(self):
+		self.workflow.order_report("REP-1")
+		for values in ({"user": "tech3"}, {"user": "tech1", "submit": 1}, {"user": "tech1", "everyone": 1}):
+			with self.subTest(values=values), self.assertRaises(PermissionError):
+				self.workflow.validate_report_share(
+					Record(share_doctype="Installation Report", share_name="REP-1", **values)
+				)
+
+	def test_visits_are_private_to_each_employee_and_history_survives_submit(self):
+		self.workflow.order_report("REP-1")
+		for user in ("tech1", "tech2"):
+			self.frappe.session.user = user
+			self.capture("departure")
+		result = self.visits.get_report_visits("Installation Report", "REP-1")
+		self.assertEqual(len(result["logs"]), 1)
+		self.assertEqual(result["next_event"], "arrival")
+		self.report.docstatus = 1
+		self.report.status = "Submitted"
+		self.assertIsNone(self.visits.get_report_visits("Installation Report", "REP-1")["next_event"])
+		with self.assertRaises(ValueError):
+			self.capture("arrival")
+
+	def test_submission_rejects_incomplete_team_even_when_manager_overrides_finished(self):
+		self.workflow.order_report("REP-1")
+		self.workflow.set_report_status("REP-1", "Finished", "Review incomplete override")
+		with self.assertRaises(ValueError):
+			self.workflow.submit_report(self.report)
+		self.frappe.session.user = "tech1"
+		with self.assertRaises(PermissionError):
+			self.workflow.submit_report(self.report)
+
+	def test_submitted_reports_reject_time_reward_team_and_status_changes(self):
+		self.workflow.order_report("REP-1")
+		self.report.docstatus = 1
+		self.report.status = "Submitted"
+		for fn, args in (
+			(self.workflow.correct_technician, ("REP-1", "EMP-1", "Finished")),
+			(self.workflow.review_rewards, ("REP-1", [], "Reason")),
+			(self.workflow.manage_technicians, ("REP-1", ["EMP-2"], "Reason")),
+			(self.workflow.set_report_status, ("REP-1", "Ordered", "Reason")),
+		):
+			with self.subTest(fn=fn.__name__), self.assertRaises(ValueError):
+				fn(*args)
+
+	def test_reward_changes_are_manager_only_and_audited(self):
+		self.workflow.order_report("REP-1")
+		self.workflow.review_rewards("REP-1", [{"employee": "EMP-1", "reward": 125}], "Reviewed reward")
+		self.assertEqual(self.report.installation_team[0].reward, 125)
+		self.assertEqual(self.corrections[-1].action, "Review Rewards")
+		self.frappe.session.user = "tech1"
+		with self.assertRaises(PermissionError):
+			self.workflow.review_rewards("REP-1", [{"employee": "EMP-1", "reward": 999}], "Forged")
+		self.report.installation_team[0].reward = 999
+		self.workflow.validate_report(self.report)
+		self.assertEqual(self.report.installation_team[0].reward, 125)
+
+	def test_invalid_and_negative_rewards_are_rejected(self):
+		self.workflow.order_report("REP-1")
+		for value in (-1, float("nan"), float("inf"), "bad"):
+			with self.subTest(value=value), self.assertRaises(ValueError):
+				self.workflow.review_rewards("REP-1", [{"employee": "EMP-1", "reward": value}], "Review")
+
+	def test_only_manager_can_create_either_report_even_with_forged_assignment(self):
+		for report_type in ("Installation Report", "Inspection Report"):
+			self.report.doctype = report_type
+			self.report.technicians = []
+			self.frappe.session.user = "tech1"
+			with self.subTest(report_type=report_type), self.assertRaises(PermissionError):
+				self.workflow.validate_report(self.report)
+
+	def install_sql_database(self):
+		connection = sqlite3.connect(":memory:")
+		connection.row_factory = sqlite3.Row
+		self.addCleanup(connection.close)
+		for dt in ("Installation Report", "Inspection Report"):
+			connection.execute(
+				f"create table `tab{dt}` (name text, installation_note text, docstatus int, ordered_at text, status text, inst_date text, inspection_date text)"
+			)
+		for dt in ("Payroll Employee Detail", "Inspection Technician"):
+			connection.execute(
+				f"create table `tab{dt}` (parent text,parenttype text,parentfield text,employee text,employee_name text,visit_status text,visit_user text,visit_assigned int,departure_at text,site_start text,site_finish text,working_hours real,travel_time real,total_time real,reward real,incentive real,manually_corrected int,idx int)"
+			)
+
+		def sql(query, values=None, as_dict=False):
+			query = query.replace("for update", "")
+			query = (
+				re.sub(r"%\((\w+)\)s", r":\1", query)
+				if isinstance(values, dict)
+				else query.replace("%s", "?")
+			)
+			result = connection.execute(query, values or ()).fetchall()
+			return [Record(dict(row)) for row in result] if as_dict else result
+
+		self.frappe.db.sql = Mock(side_effect=sql)
+		return connection
+
+	def insert_sql_visit(self, connection, report_type, name, docstatus, hours, reward, assigned=1):
+		field, child, _, _ = self.workflow.report_config(report_type)
+		connection.execute(
+			f"insert into `tab{report_type}` values (?,?,?,?,?,?,?)",
+			(
+				name,
+				"NOTE-1",
+				docstatus,
+				"2026-12-11 07:00:00",
+				"Submitted" if docstatus == 1 else "Finished",
+				"2026-12-11",
+				"2026-12-11",
+			),
+		)
+		connection.execute(
+			f"insert into `tab{child}` values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+			(
+				name,
+				report_type,
+				field,
+				"EMP-1",
+				"Technician One",
+				"Finished",
+				"tech1",
+				assigned,
+				"2026-12-11 08:00:00",
+				"2026-12-11 09:00:00",
+				f"2026-12-11 {9 + hours:02d}:00:00",
+				hours,
+				1,
+				hours + 1,
+				reward,
+				reward,
+				0,
+				1,
+			),
+		)
+
+	def test_real_sql_sums_only_submitted_reports_and_rewards_across_both_types(self):
+		connection = self.install_sql_database()
+		self.insert_sql_visit(connection, "Installation Report", "I-1", 1, 4, 100)
+		self.insert_sql_visit(connection, "Installation Report", "I-2", 0, 2, 999)
+		self.insert_sql_visit(connection, "Installation Report", "I-3", 2, 2, 888)
+		self.insert_sql_visit(connection, "Inspection Report", "S-1", 1, 2, 50)
+		self.insert_sql_visit(connection, "Inspection Report", "S-2", 0, 3, 777)
+		self.assertEqual(
+			self.workflow.note_totals("NOTE-1"),
+			[{"employee": "EMP-1", "working_hours": 6, "travel_time": 2, "total_time": 8, "reward": 150}],
+		)
+		connection.execute("update `tabInstallation Report` set docstatus=2 where name='I-1'")
+		self.assertEqual(self.workflow.note_totals("NOTE-1")[0]["reward"], 50)
+		self.assertEqual(self.workflow.note_totals("NOTE-1")[0]["working_hours"], 2)
+
+	def test_real_sql_combined_report_marks_submission_and_hides_removed_assignments(self):
+		connection = self.install_sql_database()
+		self.insert_sql_visit(connection, "Installation Report", "I-1", 0, 4, 100)
+		self.insert_sql_visit(connection, "Inspection Report", "S-1", 1, 2, 50)
+		self.insert_sql_visit(connection, "Inspection Report", "S-2", 1, 3, 70, assigned=0)
+		self.frappe.session.user = "tech1"
+		rows = self.workflow.technician_rows({"employee": "EMP-1"})
+		self.assertEqual({r.report for r in rows}, {"I-1", "S-1"})
+		self.assertEqual({r.submitted for r in rows}, {0, 1})
+		approved = self.workflow.technician_rows({"report_type": "Inspection Report", "submitted": "1"})
+		self.assertEqual(len(approved), 1)
+		self.assertEqual(approved[0].reward, 50)
+
+	def test_legacy_approved_rewards_remain_visible_without_inventing_visit_times(self):
+		connection = self.install_sql_database()
+		self.insert_sql_visit(connection, "Installation Report", "LEGACY-1", 1, 4, 100)
+		connection.execute("update `tabInstallation Report` set ordered_at=null where name='LEGACY-1'")
+		connection.execute(
+			"update `tabPayroll Employee Detail` set visit_assigned=0, visit_user=null, visit_status=null, departure_at=null, site_start=null, site_finish=null,working_hours=0,travel_time=0,total_time=0 where parent='LEGACY-1'"
+		)
+		values = self.workflow.note_totals("NOTE-1")[0]
+		self.assertEqual(values["reward"], 100)
+		self.assertEqual(values["working_hours"], 0)
+		rows = self.workflow.technician_rows({"submitted": "1"})
+		self.assertEqual(len(rows), 1)
+		self.assertTrue(rows[0].incomplete)
+		self.assertIsNone(rows[0].working_hours)
+		self.frappe.session.user = "tech1"
+		self.assertEqual(self.workflow.technician_rows({}), [])
+
+	def test_migration_preserves_corrections_and_backfills_inspection_employee_events(self):
+		migration = self.load("_workflow_migration_test", APP / "workflow_migration.py")
+		self.report.doctype = "Inspection Report"
+		self.report.technicians = self.report.pop("installation_team")
+		first = self.report.technicians[0]
+		first.update(
+			departure_at="2026-12-11 08:00:00",
+			site_start="2026-12-11 09:00:00",
+			site_finish="2026-12-11 13:00:00",
+			manually_corrected=1,
+		)
+		logs = [
+			Record(employee="EMP-1", event="departure", recorded_at="2026-12-11 21:00:00"),
+			Record(employee=None, captured_by="tech2", event="departure", recorded_at="2026-12-11 08:00:00"),
+			Record(employee="EMP-2", event="arrival", recorded_at="2026-12-11 09:00:00"),
+			Record(employee="EMP-2", event="completion", recorded_at="2026-12-11 11:00:00"),
+		]
+		original = copy.deepcopy(logs)
+		migration.backfill_team(self.report, logs, lambda user: "EMP-2")
+		self.assertEqual(first.working_hours, 4)
+		self.assertEqual(first.departure_at, "2026-12-11 08:00:00")
+		self.assertEqual(self.report.technicians[1].working_hours, 2)
+		self.assertEqual(self.report.technicians[1].visit_assigned, 1)
+		self.assertEqual(logs, original)
+
+	def test_migration_does_not_invent_missing_departure_time(self):
+		migration = self.load("_workflow_migration_test", APP / "workflow_migration.py")
+		logs = [Record(employee="EMP-1", event="arrival", recorded_at="2026-12-11 09:00:00")]
+		migration.backfill_team(self.report, logs, lambda user: None)
+		row = self.report.installation_team[0]
+		self.assertIsNone(row.get("departure_at"))
+		self.assertIsNone(row.get("working_hours"))
+		self.assertEqual(row.manually_corrected, 1)
+		self.assertEqual(logs[0].event, "arrival")
+
+	def test_only_submit_and_cancel_sync_note_totals(self):
+		spec = importlib.util.spec_from_file_location("_workflow_hooks_test", APP / "hooks.py")
+		hooks = importlib.util.module_from_spec(spec)
+		spec.loader.exec_module(hooks)
+		for dt in ("Installation Report", "Inspection Report"):
+			self.assertEqual(
+				hooks.doc_events[dt]["on_submit"], "c4sky.installation_workflow.sync_note_totals"
+			)
+			self.assertEqual(
+				hooks.doc_events[dt]["on_cancel"], "c4sky.installation_workflow.sync_note_totals"
+			)
+			self.assertNotIn("on_update", hooks.doc_events[dt])
+			self.assertIn(dt, hooks.has_permission)
+
+	def test_migration_runner_is_once_only_and_waits_for_schema(self):
+		migration = self.load("_workflow_migration_test", APP / "workflow_migration.py")
+		self.frappe.db.exists = Mock(side_effect=[False, True])
+		self.frappe.db.has_column = Mock(return_value=True)
+		insert = Mock()
+		original = self.frappe.get_doc.side_effect
+		self.frappe.get_doc.side_effect = lambda *args, **kwargs: (
+			Record(insert=insert)
+			if isinstance(args[0], dict) and args[0].get("doctype") == "Patch Log"
+			else original(*args, **kwargs)
+		)
+		migration.execute()
+		migration.execute()
+		insert.assert_called_once()
+		self.frappe.db.exists = Mock(return_value=False)
+		self.frappe.db.has_column.return_value = False
+		migration.execute()
+		insert.assert_called_once()
+
+	def test_existing_ordered_inspection_migration_repairs_summary_and_access(self):
+		migration = self.load("_workflow_migration_test", APP / "workflow_migration.py")
+		self.report.doctype = "Inspection Report"
+		self.report.status = "In Progress"
+		self.report.creation = "2026-12-11 07:00:00"
+		self.report.technicians = self.report.pop("installation_team")
+		for row in self.report.technicians:
+			row.doctype = "Inspection Technician"
+			row.is_new = lambda: False
+		self.note = Document(name="NOTE-1", installation_team_table=[])
+		self.frappe.db.exists = Mock(return_value=False)
+		self.frappe.db.has_column = Mock(return_value=True)
+		self.frappe.delete_doc = Mock()
+		self.logs = [
+			Record(
+				report_type="Inspection Report",
+				report="REP-1",
+				employee="EMP-1",
+				captured_by="tech1",
+				event="departure",
+				recorded_at="2026-12-11 08:00:00",
+			),
+			Record(
+				report_type="Inspection Report",
+				report="REP-1",
+				employee="EMP-1",
+				captured_by="tech1",
+				event="arrival",
+				recorded_at="2026-12-11 09:00:00",
+			),
+		]
+		original_all = self.frappe.get_all.side_effect
+
+		def get_all(dt, **kwargs):
+			if dt == "Inspection Report":
+				return [Record(name="REP-1")]
+			if dt == "DocShare":
+				return [
+					Record(name="STALE", user="tech3", everyone=0),
+					Record(name="BROAD", user=None, everyone=1),
+				]
+			return original_all(dt, **kwargs)
+
+		self.frappe.get_all.side_effect = get_all
+		original_doc = self.frappe.get_doc.side_effect
+		self.frappe.get_doc.side_effect = lambda *args, **kwargs: (
+			Record(insert=Mock())
+			if isinstance(args[0], dict) and args[0].get("doctype") == "Patch Log"
+			else original_doc(*args, **kwargs)
+		)
+		migration.execute()
+		self.assertEqual(self.report.technicians[0].travel_time, 1)
+		self.assertEqual(self.report.technicians[0].visit_status, "In Progress")
+		self.assertIn(("Inspection Report", "REP-1", "tech1"), self.shares)
+		self.assertEqual(self.shares[("Inspection Report", "REP-1", "tech1")]["write"], 1)
+		self.assertEqual(self.frappe.delete_doc.call_count, 2)
 
 
 class TestTechnicianConfiguration(unittest.TestCase):

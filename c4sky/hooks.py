@@ -259,8 +259,12 @@ doc_events = {
             "c4sky.inspection.validate_inspection_report",
             "c4sky.report_visits.preserve_legacy_times",
         ],
-        "validate": "c4sky.inspection.validate_inspection_status",
-        "before_submit": "c4sky.inspection.submit_inspection_report",
+        "validate": "c4sky.installation_workflow.validate_report",
+        "before_submit": "c4sky.installation_workflow.submit_report",
+        "before_update_after_submit": "c4sky.installation_workflow.validate_report",
+        "on_submit": "c4sky.installation_workflow.sync_note_totals",
+        "before_cancel": "c4sky.installation_workflow.cancel_report",
+        "on_cancel": "c4sky.installation_workflow.sync_note_totals",
     },
     "Installation Report": {
         "before_validate": "c4sky.report_visits.preserve_legacy_times",
@@ -272,8 +276,9 @@ doc_events = {
             "c4sky.inspection.validate_installation_report",
             "c4sky.installation_workflow.validate_report",
         ],
-        "on_update": "c4sky.installation_workflow.sync_note_totals",
-        "on_update_after_submit": "c4sky.installation_workflow.sync_note_totals",
+        "before_submit": "c4sky.installation_workflow.submit_report",
+        "on_submit": "c4sky.installation_workflow.sync_note_totals",
+        "before_cancel": "c4sky.installation_workflow.cancel_report",
         "on_cancel": "c4sky.installation_workflow.sync_note_totals",
     },
     "Report Visit Log": {
@@ -288,10 +293,21 @@ doc_events = {
         "before_rename": "c4sky.report_visits.protect_visit_log",
         "on_trash": "c4sky.report_visits.protect_visit_log",
     },
+    "DocShare": {"validate": "c4sky.installation_workflow.validate_report_share"},
 }
 
-has_permission = {"Installation Report": "c4sky.installation_workflow.report_permission"}
-permission_query_conditions = {"Installation Report": "c4sky.installation_workflow.report_query"}
+has_permission = {
+    "Installation Report": "c4sky.installation_workflow.report_permission",
+    "Inspection Report": "c4sky.installation_workflow.report_permission",
+    "Installation Note": "c4sky.installation_workflow.note_permission",
+}
+permission_query_conditions = {
+    "Installation Report": "c4sky.installation_workflow.report_query",
+    "Inspection Report": "c4sky.installation_workflow.inspection_query",
+    "Installation Note": "c4sky.installation_workflow.note_query",
+}
+
+after_migrate = ["c4sky.workflow_migration.execute"]
 
 override_doctype_class = {
     "Installation Note": "c4sky.overrides.installation_note.C4SkyInstallationNote",

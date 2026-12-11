@@ -1,5 +1,6 @@
 frappe.ui.form.on("Installation Note", {
 	refresh(frm) {
+		frm.fields_dict?.installation_team_table?.grid?.update_docfield_property("reward", "read_only", 1);
 		frm.toggle_reqd("items", frm.doc.order_type !== "معاينة");
 		update_report_actions(frm);
 		refresh_technician_history(frm);
@@ -29,12 +30,14 @@ async function refresh_technician_history(frm) {
 	const rows = message.rows || [];
 	wrapper.html(`<h5>${escape(__("Technician Visit History"))}</h5>
 		<div class="table-responsive"><table class="table table-bordered"><thead><tr>
-		${["Technician", "Installation Report", "Status", "Company Departure", "Site Start", "Site Finish", "Working Hours", "Travel Time (hours)", "Total Time (hours)"].map((label) => `<th>${escape(__(label))}</th>`).join("")}
+		${["Technician", "Report", "Status", "Company Departure", "Site Start", "Site Finish", "Working Hours", "Travel Time (hours)", "Total Time (hours)", "Reward", "Submitted"].map((label) => `<th>${escape(__(label))}</th>`).join("")}
 		</tr></thead><tbody>${rows.map((row) => `<tr>
-		<td>${escape(row.employee_name || row.employee)}</td><td><a href="/app/installation-report/${encodeURIComponent(row.installation_report)}">${escape(row.installation_report)}</a></td>
+		<td>${escape(row.employee_name || row.employee)}</td><td><a href="/app/${row.report_type.toLowerCase().replaceAll(" ", "-")}/${encodeURIComponent(row.report)}">${escape(row.report)}</a></td>
 		<td>${escape(__(row.visit_status))}${row.manually_corrected ? ` (${escape(__("Corrected"))})` : ""}</td>
 		${[row.departure_at, row.site_start, row.site_finish].map((value) => `<td>${escape(date(value))}</td>`).join("")}
-		${[row.working_hours, row.travel_time, row.total_time].map((value) => `<td>${escape(value ?? "—")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+		${[row.working_hours, row.travel_time, row.total_time, row.reward].map((value) => `<td>${escape(value ?? "—")}</td>`).join("")}
+		<td>${escape(__(row.submitted ? "Yes" : "No"))}</td></tr>`).join("")}</tbody></table></div>
+		<p>${escape(__("Visit history is live. Team hours and rewards include submitted reports only."))}</p>
 		<h6>${escape(__("Original GPS Captures"))}</h6>${(message.logs || []).map((log) => {
 			const coordinates = `${Number(log.latitude)},${Number(log.longitude)}`;
 			return `<p>${escape(log.employee)} · ${escape(log.report)} · ${escape(__(log.event))} · ${escape(date(log.recorded_at))} · <a href="https://www.google.com/maps?q=${encodeURIComponent(coordinates)}" target="_blank" rel="noopener noreferrer">${escape(__("Open Location"))}</a> (±${escape(log.accuracy)} m)</p>`;

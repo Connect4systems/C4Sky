@@ -376,10 +376,100 @@
    },
    {
     "fieldname": "incentive",
-    "label": "الحافز",
+    "label": "Reward",
     "fieldtype": "Currency",
     "options": "currency",
     "non_negative": 1
+   },
+   {
+    "read_only": 1,
+    "allow_on_submit": 1,
+    "no_copy": 1,
+    "fieldname": "visit_user",
+    "label": "Assigned User",
+    "fieldtype": "Link",
+    "options": "User"
+   },
+   {
+    "read_only": 1,
+    "allow_on_submit": 1,
+    "no_copy": 1,
+    "fieldname": "visit_assigned",
+    "label": "Currently Assigned",
+    "fieldtype": "Check",
+    "default": "0"
+   },
+   {
+    "read_only": 1,
+    "allow_on_submit": 1,
+    "no_copy": 1,
+    "fieldname": "visit_status",
+    "label": "Visit Status",
+    "fieldtype": "Select",
+    "options": "\nOrdered\nOn Way\nIn Progress\nFinished",
+    "in_list_view": 1
+   },
+   {
+    "read_only": 1,
+    "allow_on_submit": 1,
+    "no_copy": 1,
+    "fieldname": "departure_at",
+    "label": "Company Departure",
+    "fieldtype": "Datetime"
+   },
+   {
+    "read_only": 1,
+    "allow_on_submit": 1,
+    "no_copy": 1,
+    "fieldname": "site_start",
+    "label": "Site Start",
+    "fieldtype": "Datetime"
+   },
+   {
+    "read_only": 1,
+    "allow_on_submit": 1,
+    "no_copy": 1,
+    "fieldname": "site_finish",
+    "label": "Site Finish",
+    "fieldtype": "Datetime"
+   },
+   {
+    "read_only": 1,
+    "allow_on_submit": 1,
+    "no_copy": 1,
+    "fieldname": "working_hours",
+    "label": "Working Hours",
+    "fieldtype": "Float",
+    "precision": "4",
+    "in_list_view": 1
+   },
+   {
+    "read_only": 1,
+    "allow_on_submit": 1,
+    "no_copy": 1,
+    "fieldname": "travel_time",
+    "label": "Travel Time (hours)",
+    "fieldtype": "Float",
+    "precision": "4"
+   },
+   {
+    "read_only": 1,
+    "allow_on_submit": 1,
+    "no_copy": 1,
+    "fieldname": "total_time",
+    "label": "Total Time (hours)",
+    "fieldtype": "Float",
+    "precision": "4",
+    "in_list_view": 1
+   },
+   {
+    "read_only": 1,
+    "allow_on_submit": 1,
+    "no_copy": 1,
+    "fieldname": "manually_corrected",
+    "label": "Manually Corrected",
+    "fieldtype": "Check",
+    "default": "0"
    }
   ],
   "permissions": []
@@ -2194,7 +2284,7 @@
   "parent_node": null,
   "smallicon": null,
   "allow_copy": 0,
-  "allow_rename": 1,
+  "allow_rename": 0,
   "allow_import": 0,
   "hide_toolbar": 0,
   "track_seen": 0,
@@ -2276,16 +2366,16 @@
     "role": "Accounts User",
     "match": null,
     "read": 1,
-    "write": 1,
-    "create": 1,
+    "write": 0,
+    "create": 0,
     "submit": 0,
     "cancel": 0,
-    "delete": 1,
+    "delete": 0,
     "amend": 0,
     "report": 1,
     "export": 1,
     "import": 0,
-    "share": 1,
+    "share": 0,
     "print": 1,
     "email": 1,
     "set_user_permissions": 0,
@@ -2304,7 +2394,10 @@
     "print": 1,
     "email": 1,
     "share": 1,
-    "select": 1
+    "select": 1,
+    "delete": 1,
+    "amend": 1,
+    "if_owner": 0
    }
   ],
   "states": [],
@@ -3596,7 +3689,7 @@
     "oldfieldname": "status",
     "fieldtype": "Select",
     "oldfieldtype": "Select",
-    "options": "Draft\nOrdered\nOn Way\nIn Progress\nFinished\nCancelled\nSubmitted",
+    "options": "Draft\nOrdered\nOn Way\nIn Progress\nFinished\nSubmitted\nCancelled",
     "search_index": 0,
     "hidden": 0,
     "set_only_once": 0,
@@ -3986,6 +4079,13 @@
     "read_only": 1,
     "no_copy": 1,
     "allow_on_submit": 1
+   },
+   {
+    "fieldname": "review_reason",
+    "label": "Reward Review Reason",
+    "fieldtype": "Small Text",
+    "no_copy": 1,
+    "description": "Required when changing previously saved technician rewards."
    }
   ]
  },
@@ -4032,11 +4132,13 @@
     "fieldname": "status",
     "label": "حالة المعاينة",
     "fieldtype": "Select",
-    "options": "Draft\nOrdered\nOn Way\nIn Progress\nFinished\nSubmitted\nمسودة\nقيد المعاينة\nمكتملة",
+    "options": "Draft\nOrdered\nOn Way\nIn Progress\nFinished\nSubmitted\nCancelled",
     "default": "Draft",
     "reqd": 1,
     "in_list_view": 1,
-    "in_standard_filter": 1
+    "in_standard_filter": 1,
+    "read_only": 1,
+    "hidden": 0
    },
    {
     "fieldname": "customer_section",
@@ -4234,7 +4336,8 @@
     "fieldname": "technicians",
     "label": "الفنيون",
     "fieldtype": "Table",
-    "options": "Inspection Technician"
+    "options": "Inspection Technician",
+    "allow_on_submit": 1
    },
    {
     "fieldname": "manager",
@@ -4251,6 +4354,29 @@
     "fieldname": "customer_signature",
     "label": "توقيع استلام العميل",
     "fieldtype": "Signature"
+   },
+   {
+    "fieldname": "ordered_at",
+    "label": "Ordered At",
+    "fieldtype": "Datetime",
+    "read_only": 1,
+    "no_copy": 1,
+    "allow_on_submit": 1
+   },
+   {
+    "fieldname": "status_override",
+    "label": "Manual Status Override",
+    "fieldtype": "Check",
+    "read_only": 1,
+    "no_copy": 1,
+    "allow_on_submit": 1
+   },
+   {
+    "fieldname": "review_reason",
+    "label": "Reward Review Reason",
+    "fieldtype": "Small Text",
+    "no_copy": 1,
+    "description": "Required when changing previously saved technician rewards."
    }
   ],
   "permissions": [
@@ -4258,10 +4384,15 @@
     "role": "Installation User",
     "read": 1,
     "write": 1,
-    "create": 1,
+    "create": 0,
     "print": 1,
     "report": 1,
-    "if_owner": 1
+    "if_owner": 0,
+    "submit": 0,
+    "cancel": 0,
+    "delete": 0,
+    "amend": 0,
+    "share": 0
    },
    {
     "role": "Installation Manager",
@@ -4271,31 +4402,50 @@
     "print": 1,
     "report": 1,
     "delete": 1,
-    "submit": 1
+    "submit": 1,
+    "cancel": 1,
+    "amend": 1,
+    "share": 1,
+    "if_owner": 0
    },
    {
     "role": "System Manager",
     "read": 1,
-    "write": 1,
-    "create": 1,
+    "write": 0,
+    "create": 0,
     "print": 1,
-    "report": 1
+    "report": 1,
+    "submit": 0,
+    "cancel": 0,
+    "delete": 0,
+    "share": 0,
+    "amend": 0
    },
    {
     "role": "Accounts User",
     "read": 1,
-    "write": 1,
-    "create": 1,
+    "write": 0,
+    "create": 0,
     "print": 1,
-    "report": 1
+    "report": 1,
+    "submit": 0,
+    "cancel": 0,
+    "delete": 0,
+    "share": 0,
+    "amend": 0
    },
    {
     "role": "Operation",
     "read": 1,
-    "write": 1,
-    "create": 1,
+    "write": 0,
+    "create": 0,
     "print": 1,
-    "report": 1
+    "report": 1,
+    "submit": 0,
+    "cancel": 0,
+    "delete": 0,
+    "share": 0,
+    "amend": 0
    }
   ],
   "is_submittable": 1
@@ -4432,13 +4582,32 @@
   "sort_order": "DESC",
   "fields": [
    {
+    "fieldname": "report_type",
+    "label": "Report Type",
+    "fieldtype": "Link",
+    "options": "DocType",
+    "read_only": 1,
+    "reqd": 1,
+    "in_list_view": 1
+   },
+   {
+    "fieldname": "report",
+    "label": "Report",
+    "fieldtype": "Dynamic Link",
+    "options": "report_type",
+    "read_only": 1,
+    "reqd": 1,
+    "in_list_view": 1
+   },
+   {
     "fieldname": "installation_report",
     "label": "Installation Report",
     "fieldtype": "Link",
     "options": "Installation Report",
     "read_only": 1,
-    "reqd": 1,
-    "in_list_view": 1
+    "reqd": 0,
+    "in_list_view": 1,
+    "hidden": 1
    },
    {
     "fieldname": "installation_note",

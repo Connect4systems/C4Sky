@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import math
 from contextlib import contextmanager
 from contextvars import ContextVar
 
@@ -10,6 +11,7 @@ from frappe import _
 from frappe.utils import get_datetime, now_datetime
 
 REPORT = "Installation Report"
+REPORT_TYPES = (REPORT, "Inspection Report")
 TEAM = "Payroll Employee Detail"
 STATUSES = ("Ordered", "On Way", "In Progress", "Finished")
 TIMES = ("departure_at", "site_start", "site_finish")
@@ -17,6 +19,28 @@ DURATIONS = ("working_hours", "travel_time", "total_time")
 ROW_FIELDS = ("visit_user", "visit_assigned", "visit_status", *TIMES, *DURATIONS, "manually_corrected")
 CONTROL_FIELDS = ("ordered_at", "status", "status_override")
 _updating = ContextVar("c4sky_installation_update", default=False)
+
+
+def report_config(report_type):
+	if report_type not in REPORT_TYPES:
+		frappe.throw(_("Invalid report type."))
+	return (
+		("technicians", "Inspection Technician", "incentive", "inspection_date")
+		if report_type == "Inspection Report"
+		else ("installation_team", TEAM, "reward", "inst_date")
+	)
+
+
+def doc_type(doc):
+	return doc.get("doctype") or REPORT
+
+
+def team_rows(doc):
+	return doc.get(report_config(doc_type(doc))[0]) or []
+
+
+def append_technician(doc, values):
+	return doc.append(report_config(doc_type(doc))[0], values)
 
 
 @contextmanager
@@ -84,11 +108,12 @@ def technician_query(doctype, txt, searchfield, start, page_len, filters):
 
 
 @frappe.whitelist()
-def get_note_team(installation_note):
+def get_note_team(installation_note, report_type=REPORT):
 	require_manager()
+	report_config(report_type)
 	from c4sky.inspection import get_source
 
-	note = get_source(installation_note, REPORT)
+	note = get_source(installation_note, report_type)
 	seen = set()
 	team = []
 	for row in note.get("installation_team_table") or []:
@@ -140,23 +165,26 @@ def automatic_status(rows):
 
 def validate_report(doc, method=None):
 	previous = doc.get_doc_before_save()
+	if previous and previous.get("docstatus") == 1 and doc.get("docstatus") == 1:
+		frappe.throw(_("Submitted reports are locked. Cancel and amend the report to change it."))
 	if previous and previous.get("installation_note") != doc.get("installation_note"):
 		frappe.throw(_("Create a new report to use a different Installation Note."))
 	if not previous and not _updating.get():
 		require_manager()
-		if not doc.get("installation_team"):
-			for values in get_note_team(doc.installation_note):
-				doc.append("installation_team", values)
+		if not team_rows(doc):
+			for values in get_note_team(doc.installation_note, doc_type(doc)):
+				append_technician(doc, values)
 	seen = set()
-	for row in doc.get("installation_team") or []:
+	for row in team_rows(doc):
 		if not row.get("employee") or row.employee in seen:
 			frappe.throw(_("Select each technician Employee once."))
 		seen.add(row.employee)
 	if not _updating.get():
-		old_rows = (
-			{row.employee: row for row in (previous.get("installation_team") or [])} if previous else {}
-		)
-		new_rows = {row.employee: row for row in doc.get("installation_team") or []}
+		if previous and not is_manager():
+			for field in ("manager_signature", "site_manager", "manager_name", "review_reason"):
+				doc.set(field, previous.get(field))
+		old_rows = {row.employee: row for row in (team_rows(previous))} if previous else {}
+		new_rows = {row.employee: row for row in team_rows(doc)}
 		if previous and previous.get("ordered_at"):
 			if set(old_rows) != set(new_rows):
 				frappe.throw(_("Use Manage Technicians to change an ordered team."))
@@ -164,30 +192,48 @@ def validate_report(doc, method=None):
 			frappe.throw(_("Only an Installation Manager can change the team."), frappe.PermissionError)
 		for employee, row in new_rows.items():
 			old = old_rows.get(employee)
+			if not is_manager() and old:
+				for field in ("reward", "incentive", "employee_name", "send_sms", "coming_"):
+					row.set(field, old.get(field))
+				if old.get("visit_user") != frappe.session.user:
+					row.set("signature", old.get("signature"))
 			for field in ROW_FIELDS:
 				# Reapply server values: read-only fields cannot be supplied through document APIs.
 				row.set(field, old.get(field) if old else None)
 		for field in CONTROL_FIELDS:
 			doc.set(field, previous.get(field) if previous else ("Draft" if field == "status" else None))
 	if doc.get("ordered_at"):
-		for row in doc.get("installation_team") or []:
+		for row in team_rows(doc):
 			if row.get("visit_status"):
 				validate_row(row)
 		if not doc.get("status_override"):
-			doc.status = automatic_status(doc.get("installation_team") or [])
+			doc.status = automatic_status(team_rows(doc))
+	for row in team_rows(doc):
+		reward = row.get(report_config(doc_type(doc))[2]) or 0
+		if not isinstance(reward, (int, float)) or not math.isfinite(reward) or reward < 0:
+			frappe.throw(_("Technician rewards must be finite, nonnegative amounts."))
+	if previous and is_manager() and not _updating.get():
+		field = report_config(doc_type(doc))[2]
+		before = {row.employee: row.get(field) or 0 for row in team_rows(previous)}
+		after = {row.employee: row.get(field) or 0 for row in team_rows(doc)}
+		if before != after:
+			audit(doc, "Review Rewards", doc.get("review_reason"), before, after)
 
 
-def locked_report(name):
-	note = frappe.db.get_value(REPORT, name, "installation_note")
+def locked_report(name, report_type=REPORT):
+	report_config(report_type)
+	note = frappe.db.get_value(report_type, name, "installation_note")
 	if note:
 		# Lock the shared note before the report to serialize its technicians' totals.
 		frappe.db.sql("select name from `tabInstallation Note` where name=%s for update", (note,))
-	if not frappe.db.sql("select name from `tabInstallation Report` where name=%s for update", (name,)):
+	if not frappe.db.sql(f"select name from `tab{report_type}` where name=%s for update", (name,)):
 		frappe.throw(_("Installation Report not found."))
-	doc = frappe.get_doc(REPORT, name, for_update=True)
+	doc = frappe.get_doc(report_type, name, for_update=True)
 	doc.check_permission("read")
-	if doc.docstatus == 2 or doc.get("status") == "Cancelled":
-		frappe.throw(_("Cannot change a cancelled report."))
+	if not report_permission(doc, ptype="read"):
+		frappe.throw(_("This report is not assigned to you."), frappe.PermissionError)
+	if doc.docstatus != 0 or doc.get("status") in ("Submitted", "Cancelled"):
+		frappe.throw(_("Only unsubmitted reports can be changed or record visits."))
 	return doc
 
 
@@ -197,7 +243,7 @@ def save_report(doc):
 
 
 def audit(doc, action, reason, before, after):
-	if not reason or not reason.strip():
+	if not isinstance(reason, str) or not reason.strip():
 		frappe.throw(_("A reason is required."))
 	from c4sky.report_visits import _creating_log
 
@@ -206,7 +252,9 @@ def audit(doc, action, reason, before, after):
 		frappe.get_doc(
 			{
 				"doctype": "Installation Visit Correction",
-				"installation_report": doc.name,
+				"report_type": doc_type(doc),
+				"report": doc.name,
+				"installation_report": doc.name if doc_type(doc) == REPORT else None,
 				"installation_note": doc.installation_note,
 				"action": action,
 				"reason": reason.strip(),
@@ -222,10 +270,24 @@ def audit(doc, action, reason, before, after):
 
 def assign(doc, user):
 	from frappe.desk.form.assign_to import add
+	from frappe.share import add_docshare
+
+	# A confirmed team is the authority; no Share privilege is needed on the manager's role.
+	add_docshare(
+		doc_type(doc),
+		doc.name,
+		user=user,
+		read=1,
+		write=1,
+		submit=0,
+		share=0,
+		flags={"ignore_share_permission": True},
+		notify=0,
+	)
 
 	add(
 		{
-			"doctype": REPORT,
+			"doctype": doc_type(doc),
 			"name": doc.name,
 			"assign_to": [user],
 			"description": _("Installation visit: {0}").format(doc.installation_note),
@@ -233,12 +295,19 @@ def assign(doc, user):
 	)
 
 
+def revoke_access(doc, user):
+	from frappe.share import remove
+
+	remove(doc_type(doc), doc.name, user, flags={"ignore_permissions": True, "ignore_share_permission": True})
+	close_assignment(doc, user)
+
+
 def close_assignment(doc, user):
 	# Close only this app's report assignment, retaining its history.
 	for name in frappe.get_all(
 		"ToDo",
 		filters={
-			"reference_type": REPORT,
+			"reference_type": doc_type(doc),
 			"reference_name": doc.name,
 			"allocated_to": user,
 			"status": "Open",
@@ -251,15 +320,18 @@ def close_assignment(doc, user):
 
 
 @frappe.whitelist(methods=["POST"])
-def order_report(report_name):
+def order_report(report_name, report_type=REPORT):
 	require_manager()
-	doc = locked_report(report_name)
+	doc = locked_report(report_name, report_type)
 	if doc.get("ordered_at"):
 		return doc.name
-	if not doc.get("installation_team"):
+	from c4sky.inspection import get_source
+
+	doc.company = get_source(doc.installation_note, report_type).get("company")
+	if not team_rows(doc):
 		frappe.throw(_("Select at least one technician before ordering."))
 	users = set()
-	for row in doc.installation_team:
+	for row in team_rows(doc):
 		row.update(employee_details(row.employee, doc.get("company")))
 		if row.visit_user in users:
 			frappe.throw(_("Each technician must have a separate user account."))
@@ -269,7 +341,7 @@ def order_report(report_name):
 	doc.ordered_at = now_datetime()
 	doc.status = "Ordered"
 	save_report(doc)
-	for row in doc.installation_team:
+	for row in team_rows(doc):
 		assign(doc, row.visit_user)
 	return doc.name
 
@@ -277,7 +349,7 @@ def order_report(report_name):
 def current_technician(doc):
 	if not doc.get("ordered_at"):
 		frappe.throw(_("The Installation Manager must order this report first."))
-	for row in doc.get("installation_team") or []:
+	for row in team_rows(doc):
 		if row.get("visit_assigned") and row.get("visit_user") == frappe.session.user:
 			details = employee_details(row.employee, doc.get("company"))
 			if details["visit_user"] == frappe.session.user:
@@ -301,7 +373,7 @@ def capture_visit(doc, event, location):
 	row.set(field, stamp)
 	row.visit_status = STATUSES[index + 1]
 	validate_row(row)
-	identity = json.dumps([REPORT, doc.name, row.employee, event], ensure_ascii=False)
+	identity = json.dumps([doc_type(doc), doc.name, row.employee, event], ensure_ascii=False)
 	# A manually cleared timestamp may be recaptured, but its original GPS capture is immutable.
 	existing = frappe.db.get_value(
 		"Report Visit Log", {"event_key": hashlib.sha256(identity.encode()).hexdigest()}, "name"
@@ -313,7 +385,7 @@ def capture_visit(doc, event, location):
 	log = frappe.get_doc(
 		{
 			"doctype": "Report Visit Log",
-			"report_type": REPORT,
+			"report_type": doc_type(doc),
 			"report": doc.name,
 			"installation_note": doc.installation_note,
 			"event": event,
@@ -337,13 +409,20 @@ def capture_visit(doc, event, location):
 
 @frappe.whitelist(methods=["POST"])
 def correct_technician(
-	report_name, employee, status, departure_at=None, site_start=None, site_finish=None, reason=None
+	report_name,
+	employee,
+	status,
+	departure_at=None,
+	site_start=None,
+	site_finish=None,
+	reason=None,
+	report_type=REPORT,
 ):
 	require_manager()
-	doc = locked_report(report_name)
+	doc = locked_report(report_name, report_type)
 	if not doc.get("ordered_at"):
 		frappe.throw(_("Order the report before correcting a visit."))
-	row = next((row for row in doc.installation_team if row.employee == employee), None)
+	row = next((row for row in team_rows(doc) if row.employee == employee), None)
 	if not row:
 		frappe.throw(_("Technician not found in this report."))
 	before = {field: row.get(field) for field in ("employee", *ROW_FIELDS)}
@@ -368,14 +447,14 @@ def correct_technician(
 
 
 @frappe.whitelist(methods=["POST"])
-def set_report_status(report_name, status=None, reason=None):
+def set_report_status(report_name, status=None, reason=None, report_type=REPORT):
 	require_manager()
-	doc = locked_report(report_name)
+	doc = locked_report(report_name, report_type)
 	if not doc.get("ordered_at") or (status and status not in STATUSES):
 		frappe.throw(_("Select a valid status for an ordered report."))
 	before = {"status": doc.status, "status_override": doc.get("status_override")}
 	doc.status_override = int(bool(status))
-	doc.status = status or automatic_status(doc.installation_team)
+	doc.status = status or automatic_status(team_rows(doc))
 	audit(
 		doc, "Report Status", reason, before, {"status": doc.status, "status_override": doc.status_override}
 	)
@@ -384,29 +463,28 @@ def set_report_status(report_name, status=None, reason=None):
 
 
 @frappe.whitelist(methods=["POST"])
-def manage_technicians(report_name, employees, reason):
+def manage_technicians(report_name, employees, reason, report_type=REPORT):
 	require_manager()
-	doc = locked_report(report_name)
+	doc = locked_report(report_name, report_type)
 	if not doc.get("ordered_at"):
 		frappe.throw(_("Edit the draft team directly before ordering."))
 	employees = frappe.parse_json(employees) if isinstance(employees, str) else employees
 	if (
 		not isinstance(employees, list)
-		or not employees
 		or not all(isinstance(e, str) for e in employees)
 		or len(set(employees)) != len(employees)
 	):
-		frappe.throw(_("Select at least one technician, without duplicates."))
-	before = [row.employee for row in doc.installation_team if row.get("visit_assigned")]
+		frappe.throw(_("Provide a technician list without duplicates."))
+	before = [row.employee for row in team_rows(doc) if row.get("visit_assigned")]
 	users = set()
 	for employee in employees:
 		details = employee_details(employee, doc.get("company"))
 		if details["visit_user"] in users:
 			frappe.throw(_("Each technician must have a separate user account."))
 		users.add(details["visit_user"])
-		row = next((row for row in doc.installation_team if row.employee == employee), None)
+		row = next((row for row in team_rows(doc) if row.employee == employee), None)
 		if row is None:
-			row = doc.append("installation_team", details)
+			row = append_technician(doc, details)
 			row.visit_status = "Ordered"
 		elif row.get("visit_user") and row.get("visit_user") != details["visit_user"]:
 			frappe.throw(
@@ -416,35 +494,96 @@ def manage_technicians(report_name, employees, reason):
 			)
 		row.update(details)
 		row.visit_assigned = 1
-	for row in doc.installation_team:
+	for row in team_rows(doc):
 		if row.employee not in employees:
 			row.visit_assigned = 0
-			close_assignment(doc, row.visit_user)
+			revoke_access(doc, row.visit_user)
 	audit(doc, "Change Team", reason, before, employees)
 	save_report(doc)
-	for row in doc.installation_team:
+	for row in team_rows(doc):
 		if row.get("visit_assigned") and row.visit_status != "Finished":
 			assign(doc, row.visit_user)
+	return doc.name
+
+
+def submit_report(doc, method=None):
+	require_manager()
+	active = [row for row in team_rows(doc) if row.get("visit_assigned")]
+	if not doc.get("ordered_at") or not active or doc.get("status") != "Finished":
+		frappe.throw(_("Order the report and finish all assigned visits before submitting."))
+	for row in active:
+		validate_row(row)
+		if row.get("visit_status") != "Finished":
+			frappe.throw(_("Every assigned technician must finish before submission."))
+	for row in team_rows(doc):
+		if row.get("visit_status") != "Finished" and row.get(report_config(doc_type(doc))[2]):
+			frappe.throw(_("Clear rewards for technicians whose visits are unfinished before submitting."))
+	doc.status = "Submitted"
+	doc.status_override = 0
+
+
+def cancel_report(doc, method=None):
+	require_manager()
+	doc.status = "Cancelled"
+	doc.status_override = 0
+
+
+@frappe.whitelist(methods=["POST"])
+def review_rewards(report_name, rewards, reason, report_type=REPORT):
+	require_manager()
+	doc = locked_report(report_name, report_type)
+	rewards = frappe.parse_json(rewards) if isinstance(rewards, str) else rewards
+	if not isinstance(rewards, list):
+		frappe.throw(_("Provide a list of technician rewards."))
+	field = report_config(report_type)[2]
+	rows = {row.employee: row for row in team_rows(doc)}
+	before = {employee: row.get(field) or 0 for employee, row in rows.items()}
+	seen = set()
+	for values in rewards:
+		if not isinstance(values, dict) or values.get("employee") not in rows or values["employee"] in seen:
+			frappe.throw(_("Select each report technician at most once."))
+		try:
+			amount = float(values.get("reward"))
+		except (TypeError, ValueError, OverflowError):
+			frappe.throw(_("Invalid technician reward."))
+		if not math.isfinite(amount) or amount < 0:
+			frappe.throw(_("Technician rewards must be finite, nonnegative amounts."))
+		rows[values["employee"]].set(field, amount)
+		seen.add(values["employee"])
+	audit(
+		doc,
+		"Review Rewards",
+		reason,
+		before,
+		{employee: row.get(field) or 0 for employee, row in rows.items()},
+	)
+	save_report(doc)
 	return doc.name
 
 
 def note_totals(name):
 	# A locking read sees commits made while we waited for the note lock, even under
 	# MariaDB repeatable-read. Sum those current rows, not an earlier transaction snapshot.
-	rows = frappe.db.sql(
-		"""select t.employee, t.working_hours, t.travel_time, t.total_time
-		from `tabPayroll Employee Detail` t inner join `tabInstallation Report` r on r.name=t.parent
-		where t.parenttype='Installation Report' and t.parentfield='installation_team'
-		and r.installation_note=%s and r.docstatus != 2 and r.ordered_at is not null
-		for update""",
-		(name,),
-		as_dict=True,
-	)
 	totals = {}
-	for row in rows:
-		values = totals.setdefault(row.employee, {"employee": row.employee, **dict.fromkeys(DURATIONS, 0)})
-		for field in DURATIONS:
-			values[field] += row.get(field) or 0
+	for report_type in REPORT_TYPES:
+		table, child, reward, _date = report_config(report_type)
+		rows = frappe.db.sql(
+			f"""select t.employee, t.working_hours, t.travel_time, t.total_time, t.`{reward}` reward,
+			t.visit_status, r.ordered_at
+			from `tab{child}` t inner join `tab{report_type}` r on r.name=t.parent
+			where t.parenttype=%s and t.parentfield=%s
+			and r.installation_note=%s and r.docstatus=1
+			for update""",
+			(report_type, table, name),
+			as_dict=True,
+		)
+		for row in rows:
+			values = totals.setdefault(
+				row.employee, {"employee": row.employee, **dict.fromkeys((*DURATIONS, "reward"), 0)}
+			)
+			for field in (*DURATIONS, "reward"):
+				if field == "reward" or not row.get("ordered_at") or row.get("visit_status") == "Finished":
+					values[field] += row.get(field) or 0
 	return list(totals.values())
 
 
@@ -461,7 +600,10 @@ def sync_note_totals(doc, method=None):
 	for row in note.get("installation_team_table") or []:
 		values = totals.get(row.employee, {}) if row.employee not in seen else {}
 		frappe.db.set_value(
-			TEAM, row.name, {field: values.get(field) or 0 for field in DURATIONS}, update_modified=False
+			TEAM,
+			row.name,
+			{field: values.get(field) or 0 for field in (*DURATIONS, "reward")},
+			update_modified=False,
 		)
 		seen.add(row.employee)
 	for employee, values in totals.items():
@@ -472,28 +614,28 @@ def sync_note_totals(doc, method=None):
 			{
 				"employee": employee,
 				"employee_name": frappe.db.get_value("Employee", employee, "employee_name"),
-				**{field: values.get(field) or 0 for field in DURATIONS},
+				**{field: values.get(field) or 0 for field in (*DURATIONS, "reward")},
 			},
 		)
 		row.db_insert()
 	frappe.db.set_value("Installation Note", note.name, "modified", now_datetime(), update_modified=False)
 	if method == "on_cancel":
-		for row in doc.get("installation_team") or []:
+		for row in team_rows(doc):
 			if row.get("visit_user"):
-				close_assignment(doc, row.visit_user)
+				revoke_access(doc, row.visit_user)
 
 
 def validate_note_totals(doc, method=None):
 	if doc.is_new():
 		for row in doc.get("installation_team_table") or []:
-			row.update(dict.fromkeys(DURATIONS, 0))
+			row.update(dict.fromkeys((*DURATIONS, "reward"), 0))
 		return
 	frappe.db.sql("select name from `tabInstallation Note` where name=%s for update", (doc.name,))
 	totals = {row["employee"]: row for row in note_totals(doc.name)}
 	seen = set()
 	for row in doc.get("installation_team_table") or []:
 		values = totals.get(row.employee, {}) if row.employee not in seen else {}
-		row.update({field: values.get(field) or 0 for field in DURATIONS})
+		row.update({field: values.get(field) or 0 for field in (*DURATIONS, "reward")})
 		seen.add(row.employee)
 	if set(totals) - seen:
 		frappe.throw(_("Employees with report visits must remain in the Installation Team Table."))
@@ -508,73 +650,153 @@ def report_permission(doc, user=None, ptype=None):
 			return False
 		return bool(
 			doc.get("ordered_at")
-			and any(
-				row.get("visit_assigned") and row.get("visit_user") == user
-				for row in doc.get("installation_team") or []
-			)
+			and doc.get("docstatus") != 2
+			and any(row.get("visit_assigned") and row.get("visit_user") == user for row in team_rows(doc))
 		)
-	return None
+	return False
 
 
-def report_query(user=None):
+def report_query(user=None, report_type=REPORT):
+	user = user or frappe.session.user
+	if is_manager(user):
+		return ""
+	if "Installation User" not in frappe.get_roles(user):
+		return "1=0"
+	table, child, _reward, _date = report_config(report_type)
+	return f"""`tab{report_type}`.docstatus != 2 and exists (select 1 from `tab{child}` t
+		where t.parent=`tab{report_type}`.name and t.parenttype={frappe.db.escape(report_type)}
+		and t.parentfield={frappe.db.escape(table)} and t.visit_assigned=1 and t.visit_user={frappe.db.escape(user)})"""
+
+
+def inspection_query(user=None):
+	return report_query(user, "Inspection Report")
+
+
+def validate_report_share(doc, method=None):
+	if doc.get("share_doctype") not in REPORT_TYPES:
+		return
+	user = doc.get("user")
+	if doc.get("everyone") or not user:
+		frappe.throw(_("Reports can only be shared with their assigned technicians."), frappe.PermissionError)
+	if is_manager(user):
+		return
+	report = frappe.get_doc(doc.share_doctype, doc.share_name)
+	if not report_permission(report, user, "read") or doc.get("submit") or doc.get("share"):
+		frappe.throw(
+			_("Technicians may only receive read and write access to assigned reports."),
+			frappe.PermissionError,
+		)
+
+
+def note_permission(doc, user=None, ptype=None):
+	user = user or frappe.session.user
+	if is_manager(user) or "Installation User" not in frappe.get_roles(user):
+		return None
+	if ptype not in (None, "read", "select", "print", "report", "export"):
+		return False
+	for report_type in REPORT_TYPES:
+		table, child, _reward, _date = report_config(report_type)
+		if frappe.db.sql(
+			f"""select r.name from `tab{report_type}` r inner join `tab{child}` t on t.parent=r.name
+			where r.installation_note=%s and r.docstatus != 2 and r.ordered_at is not null
+			and t.parenttype=%s and t.parentfield=%s and t.visit_assigned=1 and t.visit_user=%s limit 1""",
+			(doc.name, report_type, table, user),
+		):
+			return True
+	return False
+
+
+def note_query(user=None):
 	user = user or frappe.session.user
 	if is_manager(user) or "Installation User" not in frappe.get_roles(user):
 		return ""
-	return f"""exists (select 1 from `tabPayroll Employee Detail` t
-		where t.parent=`tabInstallation Report`.name and t.parenttype='Installation Report'
-		and t.parentfield='installation_team' and t.visit_assigned=1 and t.visit_user={frappe.db.escape(user)})"""
+	parts = []
+	for report_type in REPORT_TYPES:
+		table, child, _reward, _date = report_config(report_type)
+		parts.append(f"""exists (select 1 from `tab{report_type}` r inner join `tab{child}` t on t.parent=r.name
+		where r.installation_note=`tabInstallation Note`.name and r.docstatus != 2 and r.ordered_at is not null
+		and t.parenttype={frappe.db.escape(report_type)} and t.parentfield={frappe.db.escape(table)}
+		and t.visit_assigned=1 and t.visit_user={frappe.db.escape(user)})""")
+	return "(" + " or ".join(parts) + ")"
 
 
 def technician_rows(filters=None):
 	filters = filters or {}
 	if not ({"Installation Manager", "Installation User"} & set(frappe.get_roles())):
 		frappe.throw(_("Installation access is required."), frappe.PermissionError)
-	conditions = [
-		"r.docstatus != 2",
-		"r.ordered_at is not null",
-		"t.parenttype='Installation Report'",
-		"t.parentfield='installation_team'",
-	]
-	values = {}
-	if not is_manager():
-		conditions.append("t.visit_user=%(user)s")
-		values["user"] = frappe.session.user
-	for key, column in (
-		("employee", "t.employee"),
-		("installation_note", "r.installation_note"),
-		("installation_report", "r.name"),
-		("status", "t.visit_status"),
-	):
-		if filters.get(key):
-			conditions.append(f"{column}=%({key})s")
-			values[key] = filters[key]
-	# Date range uses site start when present, then departure, then scheduled visit date.
+	if filters.get("report_type"):
+		report_config(filters["report_type"])
 	if (
 		filters.get("from_date")
 		and filters.get("to_date")
 		and get_datetime(filters["from_date"]) > get_datetime(filters["to_date"])
 	):
 		frappe.throw(_("From Date must be before To Date."))
-	for key, operator in (("from_date", ">="), ("to_date", "<=")):
-		if filters.get(key):
-			conditions.append(f"date(coalesce(t.site_start,t.departure_at,r.inst_date)) {operator} %({key})s")
-			values[key] = filters[key]
-	rows = frappe.db.sql(
-		"""select t.employee, t.employee_name, r.installation_note,
-		r.name installation_report, date(coalesce(t.site_start,t.departure_at,r.inst_date)) inst_date,
+	result = []
+	for report_type in REPORT_TYPES:
+		if filters.get("report_type") and filters["report_type"] != report_type:
+			continue
+		if filters.get("installation_report") and report_type != REPORT:
+			continue
+		table, child, reward, date = report_config(report_type)
+		conditions = [
+			"r.docstatus != 2",
+			"(r.ordered_at is not null or r.docstatus=1)",
+			"t.parenttype=%(report_type)s",
+			"t.parentfield=%(table)s",
+		]
+		values = {"report_type": report_type, "table": table}
+		if not is_manager():
+			conditions.extend(["t.visit_user=%(user)s", "t.visit_assigned=1"])
+			values["user"] = frappe.session.user
+		for key, column in (
+			("employee", "t.employee"),
+			("installation_note", "r.installation_note"),
+			("status", "t.visit_status"),
+		):
+			if filters.get(key):
+				conditions.append(f"{column}=%({key})s")
+				values[key] = filters[key]
+		name = filters.get("report") or filters.get("installation_report")
+		if name:
+			conditions.append("r.name=%(report)s")
+			values["report"] = name
+		if filters.get("submitted") not in (None, ""):
+			conditions.append("r.docstatus=%(submitted)s")
+			values["submitted"] = int(str(filters["submitted"]) == "1")
+		for key, operator in (("from_date", ">="), ("to_date", "<=")):
+			if filters.get(key):
+				conditions.append(
+					f"date(coalesce(t.site_start,t.departure_at,r.`{date}`)) {operator} %({key})s"
+				)
+				values[key] = filters[key]
+		rows = frappe.db.sql(
+			f"""select t.employee, t.employee_name, r.installation_note,
+		r.name report, %(report_type)s report_type, r.status report_status, r.docstatus submitted,
+		date(coalesce(t.site_start,t.departure_at,r.`{date}`)) inst_date,
 		t.visit_status, t.visit_assigned, t.departure_at, t.site_start, t.site_finish,
-		t.working_hours, t.travel_time, t.total_time, t.manually_corrected
-		from `tabPayroll Employee Detail` t inner join `tabInstallation Report` r on r.name=t.parent
+		t.working_hours, t.travel_time, t.total_time, t.manually_corrected, t.`{reward}` reward
+		from `tab{child}` t inner join `tab{report_type}` r on r.name=t.parent
 		where """
-		+ " and ".join(conditions)
-		+ " order by inst_date, r.name, t.idx",
-		values,
-		as_dict=True,
+			+ " and ".join(conditions)
+			+ " order by inst_date, r.name, t.idx",
+			values,
+			as_dict=True,
+		)
+		for row in rows:
+			row.update(durations(row))
+			row["incomplete"] = int(not row.get("site_finish"))
+			row["installation_report"] = row.report if report_type == REPORT else None
+		result.extend(rows)
+	return sorted(
+		result,
+		key=lambda row: (
+			str(row.get("inst_date") or ""),
+			row.get("report_type") or "",
+			row.get("report") or "",
+			row.get("employee") or "",
+		),
 	)
-	for row in rows:
-		row.update(durations(row))
-		row["incomplete"] = int(not row.get("site_finish"))
-	return rows
 
 
 @frappe.whitelist()
@@ -583,15 +805,24 @@ def get_note_visits(installation_note):
 	note.check_permission("read")
 	rows = technician_rows({"installation_note": installation_note})
 	logs = []
-	for name in dict.fromkeys(row.installation_report for row in rows):
-		filters = {"report_type": REPORT, "report": name}
+	for report_type, name in dict.fromkeys((row.report_type, row.report) for row in rows):
+		filters = {"report_type": report_type, "report": name}
 		if not is_manager():
 			filters["captured_by"] = frappe.session.user
 		logs.extend(
 			frappe.get_all(
 				"Report Visit Log",
 				filters=filters,
-				fields=["report", "employee", "event", "recorded_at", "latitude", "longitude", "accuracy"],
+				fields=[
+					"report_type",
+					"report",
+					"employee",
+					"event",
+					"recorded_at",
+					"latitude",
+					"longitude",
+					"accuracy",
+				],
 				order_by="recorded_at asc",
 			)
 		)

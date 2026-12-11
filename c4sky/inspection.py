@@ -15,11 +15,12 @@ TABLE_TYPES = {
 }
 
 
-def get_source(name, report_type):
+def get_source(name, report_type, check_read=True):
 	if not name:
 		frappe.throw(_("Please select an Installation Note."))
 	note = frappe.get_doc("Installation Note", name)
-	note.check_permission("read")
+	if check_read:
+		note.check_permission("read")
 	if note.docstatus == 2:
 		frappe.throw(_("Cannot create a report for a cancelled Installation Note."))
 	allowed = ("معاينة",) if report_type == "Inspection Report" else INSTALLATION_TYPES
@@ -39,6 +40,9 @@ def get_inspection_details(installation_note):
 @frappe.whitelist()
 def make_inspection_report(source_name, target_doc=None):
 	"""Return an unsaved report with the source link and details already populated."""
+	from c4sky.installation_workflow import require_manager
+
+	require_manager()
 	note = get_source(source_name, "Inspection Report")
 	report = frappe.new_doc("Inspection Report")
 	report.check_permission("create")
@@ -75,9 +79,12 @@ def inspection_details(note):
 
 
 def validate_inspection_report(doc, method=None):
-	note = get_source(doc.get("installation_note"), "Inspection Report")
-	inspection_type = note.get("custom_insptype")
 	previous = doc.get_doc_before_save()
+	note = get_source(
+		doc.get("installation_note"), "Inspection Report", check_read=source_read_required(previous)
+	)
+	inspection_type = note.get("custom_insptype")
+	validate_source_company(previous, note)
 	if previous and previous.get("installation_note") != doc.get("installation_note"):
 		frappe.throw(_("Create a new report to use a different Installation Note."))
 	if previous and previous.get("inspection_type") != inspection_type:
@@ -104,51 +111,41 @@ def validate_inspection_report(doc, method=None):
 
 
 def validate_installation_report(doc, method=None):
-	note = get_source(doc.get("installation_note"), "Installation Report")
+	previous = doc.get_doc_before_save()
+	note = get_source(
+		doc.get("installation_note"), "Installation Report", check_read=source_read_required(previous)
+	)
+	validate_source_company(previous, note)
 	doc.company = note.get("company")
 
 
+def source_read_required(previous):
+	if not previous or not previous.get("ordered_at"):
+		return True
+	from c4sky.installation_workflow import is_manager, report_permission
+
+	return is_manager() or not report_permission(previous, ptype="write")
+
+
+def validate_source_company(previous, note):
+	if previous and previous.get("ordered_at") and previous.get("company") != note.get("company"):
+		frappe.throw(_("The source company changed after ordering. Create a new report."))
+
+
 def validate_inspection_status(doc, method=None):
-	"""Only Installation Managers control the inspection's operational status."""
-	legacy = {"مسودة": "Draft", "قيد المعاينة": "In Progress", "مكتملة": "Finished"}
-	previous = doc.get_doc_before_save()
-	status = legacy.get(doc.get("status"), doc.get("status")) or "Draft"
-	old_status = (legacy.get(previous.get("status"), previous.get("status")) if previous else None) or "Draft"
-	if status not in ("Draft", "Ordered", "On Way", "In Progress", "Finished", "Submitted"):
-		frappe.throw(_("Invalid inspection status."))
-	if status != old_status and "Installation Manager" not in frappe.get_roles():
-		frappe.throw(
-			_("Only an Installation Manager can change the inspection status."), frappe.PermissionError
-		)
-	if status == "Submitted" and (not previous or previous.get("docstatus") != 1):
-		frappe.throw(_("Use Submit after the inspection is Finished."))
-	if old_status == "Draft" and status in ("On Way", "In Progress", "Finished"):
-		frappe.throw(_("Set the inspection to Ordered and save before starting or finishing it."))
-	doc.update({"status": status})
+	from c4sky.installation_workflow import validate_report
+
+	return validate_report(doc, method)
 
 
 def submit_inspection_report(doc, method=None):
-	if "Installation Manager" not in frappe.get_roles():
-		frappe.throw(
-			_("Only an Installation Manager can submit an Inspection Report."), frappe.PermissionError
-		)
-	if doc.get("status") != "Finished":
-		frappe.throw(_("Finish the inspection before submitting the report."))
-	doc.update({"status": "Submitted"})
+	from c4sky.installation_workflow import submit_report
+
+	return submit_report(doc, method)
 
 
 @frappe.whitelist(methods=["POST"])
 def order_inspection_report(report_name):
-	if "Installation Manager" not in frappe.get_roles():
-		frappe.throw(_("Only an Installation Manager can order an Inspection Report."), frappe.PermissionError)
-	report = frappe.get_doc("Inspection Report", report_name, for_update=True)
-	report.check_permission("write")
-	if report.docstatus != 0:
-		frappe.throw(_("Only an unsubmitted inspection can be ordered."))
-	if report.get("status") in ("Ordered", "On Way", "In Progress"):
-		return report.name
-	if report.get("status") not in (None, "", "Draft", "مسودة"):
-		frappe.throw(_("Only a Draft inspection can be ordered."))
-	report.update({"status": "Ordered"})
-	report.save()
-	return report.name
+	from c4sky.installation_workflow import order_report
+
+	return order_report(report_name, report_type="Inspection Report")

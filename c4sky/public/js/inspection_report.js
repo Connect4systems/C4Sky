@@ -1,25 +1,6 @@
 frappe.ui.form.on("Inspection Report", {
-	refresh(frm) {
-		frm.set_df_property("status", "hidden", 0);
-		frm.set_df_property("status", "read_only", !frappe.user.has_role("Installation Manager") || frm.doc.docstatus !== 0);
-		frm.refresh_field("status");
-		const colors = { Draft: "red", Ordered: "blue", "On Way": "orange", "In Progress": "orange", Finished: "green", Submitted: "green" };
-		frm.page?.set_indicator(__(frm.doc.status || "Draft"), colors[frm.doc.status] || "orange");
-		if (frm.doc.docstatus === 0 && !["Finished", "مكتملة"].includes(frm.doc.status)) {
-			frm.page?.set_primary_action(__("Save"), () => frm.save());
-		}
-		if (frappe.user.has_role("Installation Manager") && frm.doc.docstatus === 0 && [undefined, "", "Draft", "مسودة"].includes(frm.doc.status)) {
-			frm.add_custom_button(__("Order"), async () => {
-				if (frm.is_new() || frm.is_dirty()) await frm.save();
-				await frappe.call({
-					method: "c4sky.inspection.order_inspection_report",
-					args: { report_name: frm.doc.name }, freeze: true,
-				});
-				await frm.reload_doc();
-			});
-		}
-	},
 	setup(frm) {
+		frm.set_query("employee", "technicians", () => ({query: "c4sky.installation_workflow.technician_query", filters: {company: frm.doc.company}}));
 		frm.set_query("installation_note", () => ({
 			filters: { order_type: "معاينة", docstatus: ["!=", 2] },
 		}));

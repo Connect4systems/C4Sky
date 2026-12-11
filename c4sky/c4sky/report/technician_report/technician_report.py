@@ -24,12 +24,20 @@ def execute(filters=None):
 			"width": 180,
 		},
 		{
-			"fieldname": "installation_report",
-			"label": _("Installation Report"),
-			"fieldtype": "Link",
-			"options": "Installation Report",
+			"fieldname": "report_type",
+			"label": _("Report Type"),
+			"fieldtype": "Data",
+			"width": 150,
+		},
+		{
+			"fieldname": "report",
+			"label": _("Report"),
+			"fieldtype": "Dynamic Link",
+			"options": "report_type",
 			"width": 180,
 		},
+		{"fieldname": "submitted", "label": _("Submitted"), "fieldtype": "Check", "width": 100},
+		{"fieldname": "report_status", "label": _("Report Status"), "fieldtype": "Data", "width": 120},
 		{"fieldname": "inst_date", "label": _("Visit Date"), "fieldtype": "Date", "width": 110},
 		{"fieldname": "visit_status", "label": _("Technician Status"), "fieldtype": "Data", "width": 120},
 		{"fieldname": "visit_assigned", "label": _("Currently Assigned"), "fieldtype": "Check", "width": 100},
@@ -50,6 +58,7 @@ def execute(filters=None):
 			)
 		],
 		{"fieldname": "incomplete", "label": _("Incomplete Visit"), "fieldtype": "Check", "width": 110},
+		{"fieldname": "reward", "label": _("Reward"), "fieldtype": "Currency", "width": 120},
 		{
 			"fieldname": "manually_corrected",
 			"label": _("Manually Corrected"),

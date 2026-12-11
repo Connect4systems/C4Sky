@@ -32,7 +32,7 @@
   "DocType": 12,
   "Custom Field": 40,
   "Property Setter": 33,
-  "Custom DocPerm": 17,
+  "Custom DocPerm": 19,
   "Workflow State": 4,
   "Workflow Action Master": 2,
   "Workflow": 1,
@@ -1211,6 +1211,22 @@
   {
    "doctype": "Custom DocPerm",
    "name": "c4sky-installation-report-installation-manager",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom DocPerm",
+   "name": "c4sky-inspection-report-installation-manager",
+   "source_module": null,
+   "enabled": null,
+   "disabled": null,
+   "is_active": null
+  },
+  {
+   "doctype": "Custom DocPerm",
+   "name": "c4sky-inspection-report-installation-user",
    "source_module": null,
    "enabled": null,
    "disabled": null,

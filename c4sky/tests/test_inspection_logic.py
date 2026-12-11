@@ -48,6 +48,17 @@ class TestInspectionLogic(unittest.TestCase):
 			self.module = importlib.util.module_from_spec(spec)
 			spec.loader.exec_module(self.module)
 
+		self.workflow = types.ModuleType("c4sky.installation_workflow")
+
+		def require_manager():
+			if "Installation Manager" not in self.frappe.get_roles():
+				raise PermissionError("Installation Manager required")
+
+		self.workflow.require_manager = require_manager
+		self.workflow_patcher = patch.dict(sys.modules, {"c4sky.installation_workflow": self.workflow})
+		self.workflow_patcher.start()
+		self.addCleanup(self.workflow_patcher.stop)
+
 	def report(self, **kwargs):
 		return Record(installation_note="INS-001", get_doc_before_save=lambda: None, **kwargs)
 
@@ -182,47 +193,22 @@ class TestInspectionLogic(unittest.TestCase):
 			with self.subTest(field=field), self.assertRaises(ValueError):
 				self.module.validate_inspection_report(self.report(**{field: value}))
 
-	def test_manager_orders_inspection_then_submits_only_after_finished(self):
-		doc = self.report(status="Ordered")
+	def test_inspection_lifecycle_uses_shared_authorization_and_assignment(self):
+		doc = self.report()
+		self.workflow.validate_report = Mock()
+		self.workflow.submit_report = Mock()
+		self.workflow.order_report = Mock(return_value="INSP-1")
 		self.module.validate_inspection_status(doc)
-		self.assertEqual(doc["status"], "Ordered")
-		with self.assertRaises(ValueError):
-			self.module.submit_inspection_report(doc)
-		doc["status"] = "Finished"
+		self.workflow.validate_report.assert_called_once_with(doc, None)
 		self.module.submit_inspection_report(doc)
-		self.assertEqual(doc["status"], "Submitted")
-
-	def test_order_action_persists_status_and_rejects_other_roles(self):
-		report = self.report(name="INSP-1", status="Draft", docstatus=0, save=Mock(), check_permission=Mock())
-		self.frappe.get_doc.return_value = report
+		self.workflow.submit_report.assert_called_once_with(doc, None)
 		self.assertEqual(self.module.order_inspection_report("INSP-1"), "INSP-1")
-		self.assertEqual(report["status"], "Ordered")
-		report.save.assert_called_once()
-		report.check_permission.assert_called_with("write")
-		self.module.order_inspection_report("INSP-1")
-		report.save.assert_called_once()
+		self.workflow.order_report.assert_called_once_with("INSP-1", report_type="Inspection Report")
+
+	def test_technicians_cannot_create_inspections(self):
 		self.frappe.get_roles.return_value = ["Installation User"]
 		with self.assertRaises(PermissionError):
-			self.module.order_inspection_report("INSP-1")
-
-	def test_technicians_cannot_order_change_status_or_submit(self):
-		self.frappe.get_roles.return_value = ["Installation User"]
-		with self.assertRaises(PermissionError):
-			self.module.validate_inspection_status(self.report(status="Ordered"))
-		with self.assertRaises(PermissionError):
-			self.module.submit_inspection_report(self.report(status="Finished"))
-		self.module.validate_inspection_status(self.report(status="Draft"))
-
-	def test_inspection_cannot_skip_order_or_fake_submission(self):
-		for status in ("In Progress", "Finished", "Submitted"):
-			with self.subTest(status=status), self.assertRaises(ValueError):
-				self.module.validate_inspection_status(self.report(status=status))
-
-	def test_existing_arabic_inspection_status_is_preserved_as_equivalent(self):
-		doc = self.report(status="مكتملة")
-		doc["get_doc_before_save"] = lambda: Record(status="مكتملة", docstatus=0)
-		self.module.validate_inspection_status(doc)
-		self.assertEqual(doc["status"], "Finished")
+			self.module.make_inspection_report("INS-001")
 
 
 class TestInspectionConfiguration(unittest.TestCase):
@@ -256,8 +242,8 @@ class TestInspectionConfiguration(unittest.TestCase):
 		self.assertEqual(fields["manager_signature"]["fieldtype"], "Signature")
 		self.assertEqual(fields["customer_signature"]["fieldtype"], "Signature")
 		technician = next(p for p in report["permissions"] if p["role"] == "Installation User")
-		self.assertTrue(technician["create"])
-		self.assertTrue(technician["if_owner"])
+		self.assertFalse(technician["create"])
+		self.assertFalse(technician["if_owner"])
 
 
 if __name__ == "__main__":
