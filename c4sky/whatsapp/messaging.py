@@ -1,0 +1,316 @@
+"""Durable outbound jobs and narrowly scoped customer-reply forwarding."""
+
+import hashlib
+import json
+import secrets
+from datetime import timedelta
+from urllib.parse import quote
+
+import frappe
+from frappe import _
+from frappe.rate_limiter import rate_limit
+from frappe.utils import get_datetime, get_url, now_datetime
+from frappe.utils.password import decrypt, encrypt
+
+from c4sky.whatsapp import get_provider
+from c4sky.whatsapp.errors import ProviderError
+from c4sky.whatsapp.phone import normalize_mobile
+from c4sky.whatsapp.template import validate_template
+
+LOG = "WhatsApp Message Log"
+INVITE_PURPOSES = ("Survey Invitation", "Test Survey")
+GATES = {"Survey Invitation": "send_on_installation_submit", "Survey Completion": "notify_survey_completion",
+	"Customer Reply": "forward_customer_replies"}
+RATING_LABELS = {
+	"safety_standard": "السلامة والجودة", "staff_performance": "احترافية الفريق",
+	"communication": "التواصل والاستجابة", "overall_performance": "الأداء العام",
+	"various_handling": "موعد التسليم", "flexible_attitude": "معالجة المشكلات",
+	"no_confrontation": "إتمام الأعمال",
+}
+
+
+def _log_name(purpose, source):
+	identity = f"{frappe.local.site}|{purpose}|{source}"
+	return "WA-" + hashlib.sha256(identity.encode()).hexdigest()[:40]
+
+
+def _enqueue_safely(name):
+	try:
+		frappe.enqueue("c4sky.whatsapp.messaging.send_message", queue="short", message_name=name)
+	except Exception:
+		# The committed outbox row is recovered by the scheduler if Redis is unavailable.
+		frappe.logger("whatsapp").error("Outbox job could not be enqueued: %s", name)
+
+
+def _record(settings, purpose, source, note=None, report=None, payload=None):
+	name = _log_name(purpose, source)
+	if frappe.db.exists(LOG, name):
+		return name
+	log = frappe.new_doc(LOG)
+	log.update({
+		"name": name, "purpose": purpose, "installation_note": note,
+		"status": "Pending", "attempts": 0, "retryable": 0,
+		"satisfaction_report": report, "test_mode": purpose == "Test Survey" or bool(settings.test_mode),
+		"provider": settings.provider, "instance_unique_name": settings.instance_unique_name,
+		"connection_type": settings.connection_type,
+	})
+	if payload:
+		log.encrypted_message = encrypt(json.dumps(payload, ensure_ascii=False))
+	log.insert(ignore_permissions=True, ignore_if_duplicate=True, set_name=name)
+	frappe.db.after_commit.add(lambda: _enqueue_safely(name))
+	return name
+
+
+def _event(purpose, source, note, report=None):
+	# Never allow an integration fault to undo the business document transaction.
+	frappe.db.savepoint("whatsapp_event")
+	try:
+		settings = frappe.get_single("WhatsApp Settings")
+		if settings.enabled and settings.get(GATES[purpose]):
+			_record(settings, purpose, source, note=note, report=report)
+	except Exception:
+		frappe.db.rollback(save_point="whatsapp_event")
+		frappe.logger("whatsapp").error("Could not record %s event for %s", purpose, note)
+
+
+def on_installation_submit(doc, method=None):
+	_event("Survey Invitation", doc.name, doc.name)
+
+
+def on_survey_response(doc, method=None):
+	from c4sky.customer_survey import _verified_source
+
+	if _verified_source.get() is not None:
+		_event("Survey Completion", doc.name, doc.installation_note, report=doc.name)
+
+
+def _read_log(name):
+	rows = frappe.db.sql("select * from `tabWhatsApp Message Log` where name=%s for update", (name,), as_dict=True)
+	return frappe.get_doc({"doctype": LOG, **rows[0]}) if rows else None
+
+
+def _is_paused(log, settings):
+	return not settings.enabled or (log.purpose in GATES and not settings.get(GATES[log.purpose]))
+
+
+def _prepare_payload(log, settings):
+	from c4sky.customer_survey import issue_invitation
+
+	if log.encrypted_message:
+		return json.loads(decrypt(log.encrypted_message))
+	note = frappe.get_doc("Installation Note", log.installation_note)
+	if note.docstatus != 1:
+		raise ProviderError("NOTE_NOT_SUBMITTED")
+	prefix = "[TEST / اختبار]\n" if log.test_mode else ""
+	log.original_recipient = note.get("mobile")
+	if log.purpose in INVITE_PURPOSES:
+		invitation = issue_invitation(note.name)
+		if invitation["status"] == "completed":
+			raise ProviderError("SURVEY_ALREADY_COMPLETED")
+		log.invitation = invitation["invitation"]
+		validate_template(settings.message_template)
+		text = prefix + settings.message_template.format(
+			customer_name=note.customer_name or note.customer, installation_note=note.name, survey_link=invitation["url"],
+		)
+		recipient = settings.test_mobile_number if log.test_mode else note.mobile
+	else:
+		report = frappe.get_doc("Customer Satisfaction Report", log.satisfaction_report)
+		if report.installation_note != note.name or report.client_company_name != note.customer:
+			raise ProviderError("RESPONSE_SOURCE_CHANGED")
+		ratings = "\n".join(f"{label}: {round(float(report.get(field) or 0) * 5, 1)} / 5" for field, label in RATING_LABELS.items())
+		text = (f"{prefix}تم استلام استبيان رضا العميل\nالعميل: {note.customer_name or note.customer}\n"
+			f"أمر التركيب: {note.name}\n{ratings}\nعرض النتيجة داخل النظام:\n"
+			f"{get_url('/app/installation-note/' + quote(note.name, safe=''))}")
+		recipient = settings.notification_mobile_number
+	return {"chat_id": normalize_mobile(recipient, settings.default_country_code), "text": text}
+
+
+def _finish(log, status, error=None, retryable=False):
+	log.status = status
+	log.last_error = error
+	log.retryable = bool(retryable)
+	log.next_retry_at = now_datetime() + timedelta(minutes=2 ** min(log.attempts or 0, 4)) if retryable else None
+	log.save(ignore_permissions=True)
+
+
+def send_message(message_name):
+	"""Background-job entry point. Persist an immutable payload before network I/O."""
+	log = _read_log(message_name)
+	if not log or log.status in ("Provider Queued", "Skipped"):
+		return
+	if log.status == "Sending" and log.last_attempt_at and get_datetime(log.last_attempt_at) > now_datetime() - timedelta(minutes=5):
+		return
+	if log.status == "Sending" and (log.attempts or 0) >= 3:
+		_finish(log, "Failed", "UNCERTAIN_PROVIDER_RESULT")
+		return
+	settings = frappe.get_single("WhatsApp Settings")
+	if _is_paused(log, settings):
+		_finish(log, "Paused", "SETTINGS_DISABLED")
+		return
+	if log.purpose == "Survey Invitation" and settings.test_mode and not log.test_mode:
+		_finish(log, "Skipped", "TEST_MODE_CHANGED")
+		return
+	if (log.provider, log.instance_unique_name, log.connection_type) != (
+		settings.provider, settings.instance_unique_name, settings.connection_type,
+	):
+		_finish(log, "Failed", "PROVIDER_CONFIGURATION_CHANGED")
+		return
+	try:
+		payload = _prepare_payload(log, settings)
+		# Re-check source status even on retries of a frozen request.
+		if log.installation_note and frappe.db.get_value("Installation Note", log.installation_note, "docstatus") != 1:
+			raise ProviderError("NOTE_NOT_SUBMITTED")
+		if log.invitation and log.purpose in INVITE_PURPOSES:
+			state = frappe.db.get_value("Customer Survey Invitation", log.invitation,
+				["customer", "expires_at", "response"], as_dict=True)
+			if not state or get_datetime(state.expires_at) <= now_datetime():
+				raise ProviderError("SURVEY_LINK_EXPIRED")
+			if state.response:
+				raise ProviderError("SURVEY_ALREADY_COMPLETED")
+			source = frappe.get_doc("Installation Note", log.installation_note)
+			if source.customer != state.customer:
+				raise ProviderError("SOURCE_CUSTOMER_CHANGED")
+		if not isinstance(payload, dict) or not isinstance(payload.get("text"), str) or not 1 <= len(payload["text"]) <= 4096:
+			raise ProviderError("MESSAGE_TOO_LONG_OR_EMPTY")
+		log.recipient = normalize_mobile(payload["chat_id"], settings.default_country_code)
+		payload["chat_id"] = log.recipient
+		log.encrypted_message = encrypt(json.dumps(payload, ensure_ascii=False))
+		log.status = "Sending"
+		log.attempts = (log.attempts or 0) + 1
+		log.last_attempt_at = now_datetime()
+		log.save(ignore_permissions=True)
+		# This worker runs only after the source transaction. Commit before the API
+		# so crash recovery can retry the SAME request with the SAME idempotency key.
+		frappe.db.commit()
+		log.provider_message_id = get_provider(settings).send_text(log.recipient, payload["text"], log.name)
+		_finish(log, "Provider Queued")
+	except ProviderError as error:
+		_finish(log, "Failed", error.code, retryable=error.retryable)
+	except ValueError:
+		_finish(log, "Failed", "INVALID_NUMBER_OR_PAYLOAD")
+	except Exception:
+		_finish(log, "Failed", "CONFIGURATION_OR_INTERNAL_ERROR")
+
+
+def dispatch_pending():
+	"""Recover lost queue jobs and bounded transient failures, including crashed sends."""
+	now = now_datetime()
+	rows = frappe.db.sql(
+		"""select name from `tabWhatsApp Message Log` where
+		status in ('Pending','Paused') or
+		(status='Failed' and retryable=1 and attempts<3 and next_retry_at<=%s) or
+		(status='Sending' and last_attempt_at<%s)
+		order by creation asc limit 100""", (now, now - timedelta(minutes=5)), as_dict=True,
+	)
+	for row in rows:
+		_enqueue_safely(row.name)
+
+
+@frappe.whitelist(methods=["POST"])
+def send_test_survey(installation_note):
+	from c4sky.c4sky.doctype.whatsapp_settings.whatsapp_settings import settings_for_manager
+	from c4sky.customer_survey import _require_manager
+
+	settings = settings_for_manager()
+	note = _require_manager(installation_note)
+	if not settings.enabled or note.docstatus != 1:
+		frappe.throw(_("Enable WhatsApp and select a submitted Installation Note first."))
+	if settings.connection_type != "QR":
+		frappe.throw(_("Automated messages currently require a QR connection."))
+	settings.get_password("api_token")
+	# No production destination fallback, even if Test Mode is unchecked.
+	normalize_mobile(settings.test_mobile_number, settings.default_country_code)
+	return {"message_log": _record(settings, "Test Survey", note.name, note=note.name)}
+
+
+@frappe.whitelist(methods=["POST"])
+def retry_message(message_name):
+	from c4sky.c4sky.doctype.whatsapp_settings.whatsapp_settings import settings_for_manager
+
+	settings_for_manager()
+	log = _read_log(message_name)
+	if not log or log.status not in ("Failed", "Paused"):
+		frappe.throw(_("Only failed or paused messages can be retried."))
+	_finish(log, "Pending")
+	frappe.db.after_commit.add(lambda: _enqueue_safely(log.name))
+	return {"message_log": log.name}
+
+
+@frappe.whitelist(methods=["POST"])
+def get_webhook_url():
+	from c4sky.c4sky.doctype.whatsapp_settings.whatsapp_settings import settings_for_manager
+
+	settings = settings_for_manager()
+	key = settings.get_password("webhook_secret", raise_exception=False)
+	if not key:
+		key = secrets.token_urlsafe(32)
+		settings.webhook_secret = key
+		settings.save()
+	return get_url("/api/method/c4sky.whatsapp.messaging.receive_webhook") + "?key=" + key
+
+
+def parse_incoming(payload, instance):
+	if not isinstance(payload, dict) or payload.get("event") != "message" or payload.get("instance_id") != instance:
+		return None
+	message = payload.get("message")
+	if not isinstance(message, dict):
+		return None
+	for data in (payload, message):
+		if any(data.get(key) in (True, 1, "true", "1") for key in ("fromMe", "from_me", "is_from_me")):
+			return None
+	message_id, sender, text = message.get("id"), message.get("chat_id"), message.get("text")
+	if not isinstance(message_id, str) or not 1 <= len(message_id) <= 255 or not isinstance(text, str) or not text.strip():
+		return None
+	try:
+		sender = normalize_mobile(sender)
+	except ValueError:
+		return None
+	return {"id": message_id, "sender": sender, "text": text[:3000]}
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=120, seconds=60)
+def receive_webhook(key=None, **kwargs):
+	settings = frappe.get_single("WhatsApp Settings")
+	# Read the credential from the URL, never let body fields override it.
+	supplied = frappe.request.args.get("key", "")
+	secret = settings.get_password("webhook_secret", raise_exception=False) or ""
+	if not secret or not isinstance(supplied, str) or not secrets.compare_digest(secret, supplied):
+		frappe.throw(_("Invalid webhook credential."), frappe.PermissionError)
+	if not settings.enabled or not settings.forward_customer_replies or settings.provider != "WaPilot":
+		return {"status": "ignored"}
+	if (frappe.request.content_length or 0) > 65536:
+		frappe.throw(_("Webhook payload is too large."))
+	event = parse_incoming(frappe.request.get_json(silent=True), settings.instance_unique_name)
+	if not event:
+		return {"status": "ignored"}
+	target = normalize_mobile(settings.notification_mobile_number, settings.default_country_code)
+	if event["sender"] == target:
+		return {"status": "ignored"}
+	rows = frappe.db.sql(
+		"""select installation_note, encrypted_message, provider_message_id from `tabWhatsApp Message Log`
+		where purpose in ('Survey Invitation','Test Survey') and status='Provider Queued'
+		and recipient=%s and instance_unique_name=%s order by creation desc limit 6""",
+		(event["sender"], settings.instance_unique_name), as_dict=True,
+	)
+	if not rows:
+		return {"status": "ignored"}
+	for row in rows:
+		if row.provider_message_id == event["id"] or json.loads(decrypt(row.encrypted_message)).get("text", "")[:3000] == event["text"]:
+			return {"status": "ignored"}
+	notes = list(dict.fromkeys(row.installation_note for row in rows if row.installation_note))
+	reference = notes[0] if len(notes) == 1 else "أكثر من طلب محتمل: " + ", ".join(notes)
+	text = f"رد وارد من العميل\nرقم المرسل: {event['sender']}\nمرجع التركيب: {reference}\nنص الرد:\n{event['text']}"
+	_record(settings, "Customer Reply", f"{settings.instance_unique_name}:{event['id']}",
+		note=notes[0] if len(notes) == 1 else None, payload={"chat_id": target, "text": text[:4096]})
+	return {"status": "accepted"}
+
+
+@frappe.whitelist()
+def delivery_status(installation_note):
+	from c4sky.customer_survey import _require_manager
+
+	_require_manager(installation_note)
+	return frappe.get_all(LOG, filters={"installation_note": installation_note},
+		fields=["name", "purpose", "recipient", "status", "attempts", "last_error", "creation"],
+		order_by="creation desc", limit_page_length=30)

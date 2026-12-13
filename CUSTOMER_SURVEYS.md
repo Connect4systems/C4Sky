@@ -71,15 +71,13 @@ installed. Refresh the browser with Ctrl + Shift + R after deployment.
   submissions without normal report-create permissions now require the private
   invitation endpoint. Old public form links cannot bypass invitation checks.
 - Existing internal report entry and existing report permissions remain available.
-- No provider API is called. WhatsApp Enabled does not control this independent
-  survey workflow, and automatic WhatsApp sending remains unavailable.
+- Creating a link does not call a provider. Customers can complete a valid survey
+  while WhatsApp is disabled. If completion notifications are enabled, completion
+  also records a separate background notification without delaying the form.
 
-## Next proposal — requires approval
+## WhatsApp automation
 
-After Installation Note submission commits, create/reuse the invitation and enqueue
-a WhatsApp message to the note's mobile number. Normalize the number, record the
-message attempt and WaPilot message ID, and use a stable idempotency key for retry.
-Provider failures must leave the Installation Note submitted and visibly flag
-the send failure. API queue acceptance must be shown separately from final send
-status. Exact tracking, retry rules and message text must be approved before
-implementation.
+The approved automation is implemented with Test Mode, shared notification number,
+an outbox, stable retry keys, and a credential-protected incoming webhook. See
+[WHATSAPP_AUTOMATION.md](WHATSAPP_AUTOMATION.md) for migration, testing and WaPilot
+Webhook configuration. Features remain off until explicitly enabled in Settings.

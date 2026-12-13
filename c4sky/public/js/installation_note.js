@@ -19,12 +19,20 @@ frappe.ui.form.on("Installation Note", {
 
 function refresh_customer_survey_actions(frm) {
 	const group = __("Customer Feedback");
-	for (const label of ["Create Survey Link", "View Customer Feedback"]) {
+	for (const label of ["Create Survey Link", "View Customer Feedback", "WhatsApp Status"]) {
 		frm.remove_custom_button(__(label), group);
 	}
 	if (frm.is_new() || !["Installation Manager", "System Manager"].some((role) => frappe.user?.has_role(role))) return;
 	const escape = (value) => frappe.utils.escape_html(String(value ?? ""));
 	const method = "c4sky.customer_survey";
+	frm.add_custom_button(__("WhatsApp Status"), async () => {
+		const { message: rows } = await frappe.call({method: "c4sky.whatsapp.messaging.delivery_status", args: {installation_note: frm.doc.name}});
+		frappe.msgprint({title: __("WhatsApp Status"), wide: true,
+			message: rows?.length ? `<table class="table table-bordered"><thead><tr>${["Purpose", "Recipient", "Status", "Attempts", "Error"].map((label) => `<th>${escape(__(label))}</th>`).join("")}</tr></thead><tbody>${rows.map((row) =>
+				`<tr>${[__(row.purpose), row.recipient, __(row.status), row.attempts, row.last_error].map((value) => `<td>${escape(value)}</td>`).join("")}</tr>`
+			).join("")}</tbody></table><p>${escape(__("Provider Queued means accepted by WaPilot, not confirmed delivery."))}</p>` : escape(__("No WhatsApp messages recorded for this note.")),
+		});
+	}, group);
 	if (frm.doc.docstatus === 1) {
 		frm.add_custom_button(__("Create Survey Link"), async () => {
 			if (frm.is_dirty()) {

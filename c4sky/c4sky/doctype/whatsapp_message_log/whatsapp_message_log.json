@@ -1,0 +1,31 @@
+{
+ "doctype": "DocType",
+ "name": "WhatsApp Message Log",
+ "module": "C4Sky",
+ "autoname": "hash",
+ "engine": "InnoDB",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "field_order": ["purpose", "installation_note", "satisfaction_report", "invitation", "status", "test_mode", "recipient", "original_recipient", "provider", "instance_unique_name", "connection_type", "provider_message_id", "attempts", "last_attempt_at", "next_retry_at", "retryable", "last_error", "encrypted_message"],
+ "fields": [
+  {"fieldname": "purpose", "label": "Purpose", "fieldtype": "Select", "options": "Survey Invitation\nTest Survey\nSurvey Completion\nCustomer Reply", "reqd": 1, "in_list_view": 1, "read_only": 1},
+  {"fieldname": "installation_note", "label": "Installation Note", "fieldtype": "Link", "options": "Installation Note", "read_only": 1, "in_list_view": 1},
+  {"fieldname": "satisfaction_report", "label": "Customer Satisfaction Report", "fieldtype": "Link", "options": "Customer Satisfaction Report", "read_only": 1},
+  {"fieldname": "invitation", "label": "Survey Invitation", "fieldtype": "Link", "options": "Customer Survey Invitation", "read_only": 1},
+  {"fieldname": "status", "label": "Status", "fieldtype": "Select", "options": "Pending\nPaused\nSending\nProvider Queued\nFailed\nSkipped", "read_only": 1, "in_list_view": 1, "search_index": 1, "description": "Provider Queued means WaPilot accepted the message, not confirmed delivery."},
+  {"fieldname": "test_mode", "label": "Test Message", "fieldtype": "Check", "read_only": 1},
+  {"fieldname": "recipient", "label": "Recipient", "fieldtype": "Data", "read_only": 1, "in_list_view": 1, "search_index": 1},
+  {"fieldname": "original_recipient", "label": "Original Customer Mobile", "fieldtype": "Data", "read_only": 1},
+  {"fieldname": "provider", "label": "Provider", "fieldtype": "Data", "read_only": 1},
+  {"fieldname": "instance_unique_name", "label": "Instance Unique Name", "fieldtype": "Data", "read_only": 1},
+  {"fieldname": "connection_type", "label": "Connection Type", "fieldtype": "Data", "read_only": 1},
+  {"fieldname": "provider_message_id", "label": "Provider Message ID", "fieldtype": "Data", "read_only": 1},
+  {"fieldname": "attempts", "label": "Sending Attempts", "fieldtype": "Int", "read_only": 1},
+  {"fieldname": "last_attempt_at", "label": "Last Attempt At", "fieldtype": "Datetime", "read_only": 1},
+  {"fieldname": "next_retry_at", "label": "Next Retry At", "fieldtype": "Datetime", "read_only": 1},
+  {"fieldname": "retryable", "label": "Retryable", "fieldtype": "Check", "read_only": 1},
+  {"fieldname": "last_error", "label": "Last Error Code", "fieldtype": "Data", "read_only": 1},
+  {"fieldname": "encrypted_message", "label": "Encrypted Message Payload", "fieldtype": "Long Text", "hidden": 1, "read_only": 1}
+ ],
+ "permissions": [{"role": "System Manager", "read": 1, "report": 1}]
+}

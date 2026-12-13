@@ -14,7 +14,7 @@ class TestWhatsAppSettings(unittest.TestCase):
 	def setUp(self):
 		self.frappe = types.ModuleType("frappe")
 		self.frappe._ = lambda value: value
-		self.frappe.whitelist = lambda: lambda fn: fn
+		self.frappe.whitelist = lambda **kwargs: lambda fn: fn
 		self.frappe.PermissionError = PermissionError
 		self.frappe.get_roles = Mock(return_value=["System Manager"])
 		self.frappe.get_single = Mock()
@@ -25,12 +25,18 @@ class TestWhatsAppSettings(unittest.TestCase):
 		self.frappe.throw = throw
 		self.requests = types.ModuleType("requests")
 		self.requests.get = Mock()
+		self.requests.post = Mock()
 		self.requests.RequestException = ConnectionError
 		self.requests.get.return_value.status_code = 200
+		self.requests.post.return_value.status_code = 200
 		self.settings = types.SimpleNamespace(
 			provider="WaPilot", api_base_url="https://api.wapilot.net/api/v2",
 			connection_type="QR", instance_unique_name="instance_sales",
 			get_password=Mock(return_value="private-test-token"), check_permission=Mock(),
+			default_country_code="20", survey_link_expiry_days=14, test_mode=1,
+			test_mobile_number="01119997599", notification_mobile_number="01006676145",
+			send_on_installation_submit=0, notify_survey_completion=0, forward_customer_replies=0,
+			message_template="Hello {customer_name}: {survey_link}", enabled=1,
 		)
 		self.frappe.get_single.return_value = self.settings
 		model = types.ModuleType("frappe.model.document")
@@ -144,13 +150,36 @@ class TestWhatsAppSettings(unittest.TestCase):
 			self.registry.get_provider(self.settings)
 		self.requests.get.assert_not_called()
 
-	def test_automatic_sending_cannot_be_enabled_through_api(self):
-		self.settings.default_country_code = "20"
-		self.settings.survey_link_expiry_days = 14
+	def test_automatic_sending_requires_qr_connection(self):
 		self.settings.send_on_installation_submit = 1
-		with self.assertRaisesRegex(ValueError, "not available yet"):
-			self.controller.WhatsAppSettings.validate(self.settings)
+		self.settings.connection_type = "Official"
+		with patch.object(self.controller, "get_provider", return_value=self.provider):
+			with self.assertRaisesRegex(ValueError, "QR connection"):
+				self.controller.WhatsAppSettings.validate(self.settings)
 		self.requests.get.assert_not_called()
+
+	def test_text_send_uses_stable_retry_key_and_qr_endpoint(self):
+		self.requests.post.return_value.json.return_value = {"success": True, "message_id": "provider-1"}
+		self.assertEqual(self.provider.send_text("201119997599", "Test message", "WA-123"), "provider-1")
+		self.requests.post.assert_called_once_with(
+			"https://api.wapilot.net/api/v2/instance_sales/send-message",
+			headers={"token": "private-test-token", "Idempotency-Key": "WA-123", "Accept": "application/json"},
+			json={"chat_id": "201119997599", "text": "Test message"}, timeout=20, allow_redirects=False,
+		)
+
+	def test_send_errors_are_sanitized_and_transient_failures_retryable(self):
+		for status, retryable in ((401, False), (403, False), (409, False), (429, True), (500, True)):
+			self.requests.post.return_value.status_code = status
+			with self.assertRaises(Exception) as error:
+				self.provider.send_text("201119997599", "Test", "WA-123")
+			self.assertEqual(error.exception.retryable, retryable)
+			self.assertNotIn("private-test-token", str(error.exception))
+
+	def test_official_send_is_rejected_without_network_request(self):
+		self.settings.connection_type = "Official"
+		with self.assertRaisesRegex(Exception, "OFFICIAL_TEMPLATE_REQUIRED"):
+			self.provider.send_text("201119997599", "Test", "WA-123")
+		self.requests.post.assert_not_called()
 
 	def test_saving_settings_does_not_contact_provider(self):
 		self.settings.default_country_code = "20"

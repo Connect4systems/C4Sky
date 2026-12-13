@@ -1,4 +1,4 @@
-"""WaPilot API v2 connection discovery. This adapter does not send messages."""
+"""WaPilot API v2 connection discovery and idempotent text sending."""
 
 import re
 from urllib.parse import quote
@@ -6,6 +6,8 @@ from urllib.parse import quote
 import frappe
 import requests
 from frappe import _
+
+from c4sky.whatsapp.errors import ProviderError
 
 BASE_URL = "https://api.wapilot.net/api/v2"
 
@@ -81,3 +83,30 @@ class WaPilotProvider:
 		result = self._metadata(instance)
 		result["instance_uniquename"] = name
 		return result
+
+	def send_text(self, recipient, text, idempotency_key):
+		# Free-form automated outreach is supported here for QR connections only.
+		# Official connections need a separately configured approved Meta template.
+		if self.settings.connection_type != "QR":
+			raise ProviderError("OFFICIAL_TEMPLATE_REQUIRED")
+		token = self.require_credentials(require_instance=True)
+		try:
+			response = requests.post(
+				f"{BASE_URL}/{quote(self.settings.instance_unique_name, safe='')}/send-message",
+				headers={"token": token, "Idempotency-Key": idempotency_key, "Accept": "application/json"},
+				json={"chat_id": recipient, "text": text}, timeout=20, allow_redirects=False,
+			)
+		except requests.RequestException:
+			raise ProviderError("NETWORK_ERROR", retryable=True) from None
+		if response.status_code != 200:
+			raise ProviderError(f"HTTP_{response.status_code}", retryable=response.status_code == 429 or response.status_code >= 500)
+		try:
+			data = response.json()
+		except ValueError:
+			raise ProviderError("INVALID_RESPONSE", retryable=True) from None
+		if not isinstance(data, dict) or data.get("success") is not True or not isinstance(data.get("message_id"), str):
+			raise ProviderError("INVALID_RESPONSE", retryable=True)
+		message_id = data["message_id"]
+		if not message_id or len(message_id) > 140:
+			raise ProviderError("INVALID_RESPONSE", retryable=True)
+		return message_id

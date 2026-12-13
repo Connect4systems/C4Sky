@@ -3,7 +3,7 @@
 WhatsApp Settings is a standard Single DocType in the C4Sky module, editable only
 by System Managers. Common settings and survey preferences are independent of
 the provider. WaPilot is the first supported adapter; future adapters are selected
-in `c4sky.whatsapp.get_provider`. There is no Installation Note sending hook yet.
+in `c4sky.whatsapp.get_provider`. Optional automatic sending uses a background outbox.
 
 ## Install and configure
 
@@ -26,25 +26,27 @@ bench --site YOUR_SITE clear-cache
    choice must be verified in the WaPilot dashboard.
 7. Click **Check Connection** to inspect the selected instance state and
    subscription status. This calls `GET /instances/{instance_uniquename}`.
-8. Enable and save once configuration is complete. Enabled is reserved for future
-   send operations; connection checks work while disabled.
+8. Enable and save once configuration is complete. Keep Test Mode on for the
+   initial rollout; connection checks also work while Enabled is unchecked.
 
 Neither action sends messages or changes provider settings. The API token goes
 only to the fixed WaPilot API v2 host in the `token` header. Redirects are disabled.
 Responses shown to users contain connection metadata only; provider errors are
 sanitized. Credentials and settings values must not be exported as fixtures.
 
-Survey fields and the test number are configuration only at this stage. Automatic
-sending remains locked off on both the form and server. No test-message button is
-implemented yet. Message templates here are application text; an Official
-connection may need a separately approved provider template.
+The approved sending and webhook features are now implemented and remain off until
+enabled. Test Mode is enabled by migration for the initial rollout. See
+[WHATSAPP_AUTOMATION.md](WHATSAPP_AUTOMATION.md) for the new migration, explicit test
+button, shared notification number, and Webhook configuration. Automated sending
+currently requires QR; Official connections need a separately configured template.
 
 ## Survey step
 
 Step 2 implements expiring invitation tokens, a customer form that resolves its
 source on the server, duplicate-response protection, and manager access to results.
 See [CUSTOMER_SURVEYS.md](CUSTOMER_SURVEYS.md) for setup and a manual acceptance check.
-Background WhatsApp sending and outbound message tracking still require approval.
+Background WhatsApp sending and outbound message tracking are covered by the
+approved automation described in WHATSAPP_AUTOMATION.md.
 
 For WaPilot sends, reuse a stable `Idempotency-Key` on retries and persist the
 returned `message_id`. API acceptance means queued, not delivered. The supplied

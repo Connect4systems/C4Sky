@@ -5,21 +5,27 @@
  "issingle": 1,
  "engine": "InnoDB",
  "track_changes": 1,
- "field_order": ["enabled", "provider", "default_country_code", "test_mobile_number", "provider_configuration", "api_base_url", "api_token", "connection_type", "instance_unique_name", "survey_configuration", "send_on_installation_submit", "message_template", "survey_link_expiry_days"],
+ "field_order": ["enabled", "provider", "default_country_code", "test_mode", "test_mobile_number", "provider_configuration", "api_base_url", "api_token", "connection_type", "instance_unique_name", "survey_configuration", "send_on_installation_submit", "message_template", "survey_link_expiry_days", "notifications_section", "notification_mobile_number", "notify_survey_completion", "forward_customer_replies", "webhook_secret"],
  "fields": [
   {"fieldname": "enabled", "label": "Enabled", "fieldtype": "Check", "default": "0"},
   {"fieldname": "provider", "label": "Provider", "fieldtype": "Select", "options": "WaPilot", "default": "WaPilot", "reqd": 1, "description": "WaPilot is the first supported provider. Additional providers can be added through adapters."},
   {"fieldname": "default_country_code", "label": "Default Country Code", "fieldtype": "Data", "default": "20", "reqd": 1},
-  {"fieldname": "test_mobile_number", "label": "Test Mobile Number", "fieldtype": "Data", "description": "Reserved for a manually requested test message. Saving does not send a message."},
+  {"fieldname": "test_mode", "label": "Test Mode", "fieldtype": "Check", "default": "1", "description": "Survey invitations go ONLY to the test number. Notifications still go to Notification Mobile Number."},
+  {"fieldname": "test_mobile_number", "label": "Test Mobile Number", "fieldtype": "Data", "default": "01119997599", "description": "Destination for test invitations. Saving settings never sends a message."},
   {"fieldname": "provider_configuration", "label": "WaPilot Connection", "fieldtype": "Section Break", "depends_on": "eval:doc.provider == 'WaPilot'"},
   {"fieldname": "api_base_url", "label": "API Base URL", "fieldtype": "Data", "default": "https://api.wapilot.net/api/v2", "depends_on": "eval:doc.provider == 'WaPilot'", "description": "WaPilot API v2 URL. Other providers will define their own connection settings."},
   {"fieldname": "api_token", "label": "API Token", "fieldtype": "Password", "depends_on": "eval:doc.provider == 'WaPilot'"},
   {"fieldname": "connection_type", "label": "Connection Type", "fieldtype": "Select", "options": "QR\nOfficial", "default": "QR", "depends_on": "eval:doc.provider == 'WaPilot'"},
   {"fieldname": "instance_unique_name", "label": "Instance Unique Name", "fieldtype": "Data", "depends_on": "eval:doc.provider == 'WaPilot'", "description": "Use Fetch Instances to select instance_uniquename. Numeric database IDs such as 4026 are not accepted by API v2."},
   {"fieldname": "survey_configuration", "label": "Customer Satisfaction Survey", "fieldtype": "Section Break"},
-  {"fieldname": "send_on_installation_submit", "label": "Send Survey on Installation Note Submit", "fieldtype": "Check", "default": "0", "read_only": 1, "description": "Reserved for the separately approved survey integration. Automatic sending is not implemented yet."},
-  {"fieldname": "message_template", "label": "Message Template", "fieldtype": "Small Text", "default": "عميلنا العزيز {customer_name}، شكراً لاختياركم شركتنا. نرجو تقييم خدمتنا الخاصة بأمر التركيب {installation_note} من خلال الرابط التالي:\n{survey_link}", "description": "Reserved placeholders: {customer_name}, {installation_note}, {survey_link}. Official connections may require an approved provider template."},
-  {"fieldname": "survey_link_expiry_days", "label": "Survey Link Expiry Days", "fieldtype": "Int", "default": "14", "reqd": 1}
+  {"fieldname": "send_on_installation_submit", "label": "Send Survey on Installation Note Submit", "fieldtype": "Check", "default": "0", "description": "Queue one survey invitation after the submitted note commits. Existing notes are not sent retroactively."},
+  {"fieldname": "message_template", "label": "Message Template", "fieldtype": "Small Text", "default": "عميلنا العزيز {customer_name}، شكراً لاختياركم شركتنا. نرجو تقييم خدمتنا الخاصة بأمر التركيب {installation_note} من خلال الرابط التالي:\n{survey_link}", "description": "Supported placeholders: {customer_name}, {installation_note}, {survey_link}. The survey link is required. Official connections need a separately configured approved template."},
+  {"fieldname": "survey_link_expiry_days", "label": "Survey Link Expiry Days", "fieldtype": "Int", "default": "14", "reqd": 1},
+  {"fieldname": "notifications_section", "label": "Customer Reply and Survey Notifications", "fieldtype": "Section Break"},
+  {"fieldname": "notification_mobile_number", "label": "Notification Mobile Number", "fieldtype": "Data", "default": "01006676145", "description": "Receives customer text replies and survey completion summaries."},
+  {"fieldname": "notify_survey_completion", "label": "Notify on Survey Completion", "fieldtype": "Check", "default": "0"},
+  {"fieldname": "forward_customer_replies", "label": "Forward Customer Replies", "fieldtype": "Check", "default": "0", "description": "Requires the private Webhook URL to be configured in WaPilot for the message event."},
+  {"fieldname": "webhook_secret", "label": "Webhook Secret", "fieldtype": "Password", "read_only": 1, "hidden": 1}
  ],
  "permissions": [
   {"role": "System Manager", "read": 1, "write": 1, "create": 1}

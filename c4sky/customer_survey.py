@@ -72,6 +72,11 @@ def _invitation_status(invitation):
 def create_invitation(installation_note):
 	"""Managers can copy an invitation for a submitted note. Nothing is sent."""
 	_require_manager(installation_note)
+	return issue_invitation(installation_note)
+
+
+def issue_invitation(installation_note):
+	"""Internal entry point for trusted background jobs; never expose as an API."""
 	note = _lock_note(installation_note)
 	if note.docstatus != 1 or not note.customer:
 		frappe.throw(_("A submitted Installation Note with a customer is required."))
@@ -96,7 +101,7 @@ def create_invitation(installation_note):
 	else:
 		token = decrypt(invitation.encrypted_token)
 	return {
-		"status": "open", "expires_at": invitation.expires_at,
+		"status": "open", "expires_at": invitation.expires_at, "invitation": invitation.name,
 		"url": get_url("/customer-feedback") + "#token=" + token,
 	}
 

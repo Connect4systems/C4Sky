@@ -250,9 +250,11 @@ required_apps = ["erpnext", "hrms"]
 doc_events = {
     "Customer Satisfaction Report": {
         "before_insert": "c4sky.customer_survey.protect_report_insert",
+        "after_insert": "c4sky.whatsapp.messaging.on_survey_response",
     },
     "Sales Order": {"on_submit": "c4sky.installation.on_sales_order_submit"},
     "Installation Note": {
+        "on_submit": "c4sky.whatsapp.messaging.on_installation_submit",
         "before_validate": "c4sky.installation.prepare_order_type_items",
         "validate": "c4sky.installation_workflow.validate_note_totals",
         "before_update_after_submit": "c4sky.installation_workflow.validate_note_totals",
@@ -310,7 +312,11 @@ permission_query_conditions = {
     "Installation Note": "c4sky.installation_workflow.note_query",
 }
 
-after_migrate = ["c4sky.workflow_migration.execute"]
+after_migrate = ["c4sky.workflow_migration.execute", "c4sky.whatsapp.migration.execute"]
+
+scheduler_events = {
+    "cron": {"*/5 * * * *": ["c4sky.whatsapp.messaging.dispatch_pending"]},
+}
 
 override_doctype_class = {
     "Installation Note": "c4sky.overrides.installation_note.C4SkyInstallationNote",
