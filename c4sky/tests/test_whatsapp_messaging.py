@@ -94,7 +94,7 @@ class TestWhatsAppMessaging(unittest.TestCase):
 			"c4sky.c4sky.doctype.whatsapp_settings.whatsapp_settings": self.controller})
 		self.patcher.start()
 		self.addCleanup(self.patcher.stop)
-		for name in ("errors", "phone", "template"):
+		for name in ("errors", "phone", "template", "diagnostics"):
 			module = load("_whatsapp_" + name, APP / "whatsapp" / (name + ".py"))
 			self.patcher_values = patch.dict(sys.modules, {"c4sky.whatsapp." + name: module})
 			self.patcher_values.start()
@@ -372,6 +372,74 @@ class TestWhatsAppMessaging(unittest.TestCase):
 		for template in ("No link", "{customer_name.__class__} {survey_link}", "{survey_link!r}", "{survey_link:>50000}", "{"):
 			with self.subTest(template=template), self.assertRaises(ValueError):
 				self.module.validate_template(template)
+
+	def test_preparation_error_shows_stage_and_type_without_sensitive_exception_text(self):
+		log = self.record()
+		secret = "API_SECRET_6q71 https://private.example/customer-feedback#token=PRIVATE_TOKEN_73"
+		self.survey.issue_invitation.side_effect = RuntimeError(secret)
+		self.module.send_message(log.name)
+		self.assertEqual(log.status, "Failed")
+		self.assertEqual(log.last_error, "CREATE_SURVEY_INVITATION__RuntimeError")
+		self.assertEqual(log.attempts, 0)
+		self.assertEqual(log.retryable, False)
+		self.callbacks_provider.send_text.assert_not_called()
+		self.frappe.db.commit.assert_not_called()
+		arguments = self.frappe.logger.return_value.error.call_args
+		self.assertNotIn("API_SECRET_6q71", str(arguments))
+		self.assertNotIn("PRIVATE_TOKEN_73", str(arguments))
+		self.assertNotIn("private.example", str(arguments))
+		self.assertNotIn(str(APP), str(arguments))
+		self.assertNotIn("exc_info", arguments.kwargs)
+		self.assertIn("CREATE_SURVEY_INVITATION", str(arguments))
+		self.assertIn("messaging.py:", str(arguments))
+
+	def test_missing_worker_import_has_specific_diagnostic(self):
+		log = self.record()
+		del self.survey.issue_invitation
+		self.module.send_message(log.name)
+		self.assertEqual(log.last_error, "LOAD_SURVEY_CODE__ImportError")
+		self.assertEqual(log.attempts, 0)
+		self.callbacks_provider.send_text.assert_not_called()
+
+	def test_retry_after_preparation_failure_uses_same_message_log_and_key(self):
+		log = self.record()
+		self.survey.issue_invitation.side_effect = TypeError("hidden input")
+		self.module.send_message(log.name)
+		self.survey.issue_invitation.side_effect = None
+		self.module.retry_message(log.name)
+		self.module.send_message(log.name)
+		self.assertEqual(log.status, "Provider Queued")
+		self.assertEqual(len(self.logs), 1)
+		self.assertEqual(self.callbacks_provider.send_text.call_args.args[2], log.name)
+		self.assertEqual(log.attempts, 1)
+
+	def test_decryption_error_does_not_log_frozen_payload(self):
+		log = self.record()
+		log.encrypted_message = "ENC:PRIVATE_PAYLOAD_53"
+		self.module.send_message(log.name)
+		self.assertEqual(log.last_error, "DECRYPT_PAYLOAD__JSONDecodeError")
+		self.assertNotIn("PRIVATE_PAYLOAD_53", str(self.frappe.logger.return_value.error.call_args))
+		self.callbacks_provider.send_text.assert_not_called()
+
+	def test_diagnostic_logger_failure_does_not_hide_sending_error(self):
+		log = self.record()
+		self.survey.issue_invitation.side_effect = AttributeError("private value")
+		self.frappe.logger.side_effect = RuntimeError("logging unavailable")
+		self.module.send_message(log.name)
+		self.assertEqual(log.last_error, "CREATE_SURVEY_INVITATION__AttributeError")
+		self.assertEqual(log.status, "Failed")
+
+	def test_provider_result_save_failure_keeps_idempotency_key_for_retry(self):
+		log = self.record()
+		log.save.side_effect = [None, RuntimeError("private response"), None]
+		self.module.send_message(log.name)
+		self.assertEqual(log.last_error, "SAVE_PROVIDER_RESULT__RuntimeError")
+		first_call = self.callbacks_provider.send_text.call_args
+		log.save.side_effect = None
+		self.module.retry_message(log.name)
+		self.module.send_message(log.name)
+		self.assertEqual(log.status, "Provider Queued")
+		self.assertEqual(self.callbacks_provider.send_text.call_args, first_call)
 
 	def test_migration_seeds_test_mode_and_numbers_without_enabling_sending(self):
 		migration = load("_whatsapp_migration_test", APP / "whatsapp/migration.py")

@@ -13,6 +13,7 @@ from frappe.utils import get_datetime, get_url, now_datetime
 from frappe.utils.password import decrypt, encrypt
 
 from c4sky.whatsapp import get_provider
+from c4sky.whatsapp.diagnostics import DiagnosticFailure, diagnostic_stage, diagnostic_summary
 from c4sky.whatsapp.errors import ProviderError
 from c4sky.whatsapp.phone import normalize_mobile
 from c4sky.whatsapp.template import validate_template
@@ -94,35 +95,52 @@ def _is_paused(log, settings):
 
 
 def _prepare_payload(log, settings):
-	from c4sky.customer_survey import issue_invitation
-
 	if log.encrypted_message:
-		return json.loads(decrypt(log.encrypted_message))
-	note = frappe.get_doc("Installation Note", log.installation_note)
+		with diagnostic_stage("DECRYPT_PAYLOAD"):
+			return json.loads(decrypt(log.encrypted_message))
+	with diagnostic_stage("LOAD_INSTALLATION_NOTE"):
+		note = frappe.get_doc("Installation Note", log.installation_note)
 	if note.docstatus != 1:
 		raise ProviderError("NOTE_NOT_SUBMITTED")
 	prefix = "[TEST / اختبار]\n" if log.test_mode else ""
 	log.original_recipient = note.get("mobile")
 	if log.purpose in INVITE_PURPOSES:
-		invitation = issue_invitation(note.name)
+		with diagnostic_stage("LOAD_SURVEY_CODE"):
+			from c4sky.customer_survey import issue_invitation
+
+		with diagnostic_stage("CREATE_SURVEY_INVITATION"):
+			invitation = issue_invitation(note.name)
+			log.invitation = invitation.get("invitation")
 		if invitation["status"] == "completed":
 			raise ProviderError("SURVEY_ALREADY_COMPLETED")
-		log.invitation = invitation["invitation"]
-		validate_template(settings.message_template)
-		text = prefix + settings.message_template.format(
-			customer_name=note.customer_name or note.customer, installation_note=note.name, survey_link=invitation["url"],
-		)
+		with diagnostic_stage("VALIDATE_TEMPLATE"):
+			validate_template(settings.message_template)
+		with diagnostic_stage("RENDER_INVITATION_TEXT"):
+			text = prefix + settings.message_template.format(
+				customer_name=note.customer_name or note.customer, installation_note=note.name, survey_link=invitation["url"],
+			)
 		recipient = settings.test_mobile_number if log.test_mode else note.mobile
 	else:
-		report = frappe.get_doc("Customer Satisfaction Report", log.satisfaction_report)
+		with diagnostic_stage("LOAD_SATISFACTION_REPORT"):
+			report = frappe.get_doc("Customer Satisfaction Report", log.satisfaction_report)
 		if report.installation_note != note.name or report.client_company_name != note.customer:
 			raise ProviderError("RESPONSE_SOURCE_CHANGED")
-		ratings = "\n".join(f"{label}: {round(float(report.get(field) or 0) * 5, 1)} / 5" for field, label in RATING_LABELS.items())
-		text = (f"{prefix}تم استلام استبيان رضا العميل\nالعميل: {note.customer_name or note.customer}\n"
-			f"أمر التركيب: {note.name}\n{ratings}\nعرض النتيجة داخل النظام:\n"
-			f"{get_url('/app/installation-note/' + quote(note.name, safe=''))}")
+		with diagnostic_stage("RENDER_COMPLETION_TEXT"):
+			ratings = "\n".join(f"{label}: {round(float(report.get(field) or 0) * 5, 1)} / 5" for field, label in RATING_LABELS.items())
+			text = (f"{prefix}تم استلام استبيان رضا العميل\nالعميل: {note.customer_name or note.customer}\n"
+				f"أمر التركيب: {note.name}\n{ratings}\nعرض النتيجة داخل النظام:\n"
+				f"{get_url('/app/installation-note/' + quote(note.name, safe=''))}")
 		recipient = settings.notification_mobile_number
-	return {"chat_id": normalize_mobile(recipient, settings.default_country_code), "text": text}
+	with diagnostic_stage("NORMALIZE_RECIPIENT"):
+		return {"chat_id": normalize_mobile(recipient, settings.default_country_code), "text": text}
+
+
+def _record_diagnostic(message_name, failure):
+	try:
+		frappe.logger("whatsapp").error(diagnostic_summary(message_name, failure))
+	except Exception:
+		# Diagnostics must not replace the original failure if the logger is down.
+		pass
 
 
 def _finish(log, status, error=None, retryable=False):
@@ -156,40 +174,48 @@ def send_message(message_name):
 		_finish(log, "Failed", "PROVIDER_CONFIGURATION_CHANGED")
 		return
 	try:
-		payload = _prepare_payload(log, settings)
-		# Re-check source status even on retries of a frozen request.
-		if log.installation_note and frappe.db.get_value("Installation Note", log.installation_note, "docstatus") != 1:
-			raise ProviderError("NOTE_NOT_SUBMITTED")
-		if log.invitation and log.purpose in INVITE_PURPOSES:
-			state = frappe.db.get_value("Customer Survey Invitation", log.invitation,
-				["customer", "expires_at", "response"], as_dict=True)
-			if not state or get_datetime(state.expires_at) <= now_datetime():
-				raise ProviderError("SURVEY_LINK_EXPIRED")
-			if state.response:
-				raise ProviderError("SURVEY_ALREADY_COMPLETED")
-			source = frappe.get_doc("Installation Note", log.installation_note)
-			if source.customer != state.customer:
-				raise ProviderError("SOURCE_CUSTOMER_CHANGED")
-		if not isinstance(payload, dict) or not isinstance(payload.get("text"), str) or not 1 <= len(payload["text"]) <= 4096:
-			raise ProviderError("MESSAGE_TOO_LONG_OR_EMPTY")
-		log.recipient = normalize_mobile(payload["chat_id"], settings.default_country_code)
-		payload["chat_id"] = log.recipient
-		log.encrypted_message = encrypt(json.dumps(payload, ensure_ascii=False))
-		log.status = "Sending"
-		log.attempts = (log.attempts or 0) + 1
-		log.last_attempt_at = now_datetime()
-		log.save(ignore_permissions=True)
+		with diagnostic_stage("PREPARE_MESSAGE"):
+			payload = _prepare_payload(log, settings)
+		with diagnostic_stage("VALIDATE_SOURCE"):
+			# Re-check source status even on retries of a frozen request.
+			if log.installation_note and frappe.db.get_value("Installation Note", log.installation_note, "docstatus") != 1:
+				raise ProviderError("NOTE_NOT_SUBMITTED")
+			if log.invitation and log.purpose in INVITE_PURPOSES:
+				state = frappe.db.get_value("Customer Survey Invitation", log.invitation,
+					["customer", "expires_at", "response"], as_dict=True)
+				if not state or get_datetime(state.expires_at) <= now_datetime():
+					raise ProviderError("SURVEY_LINK_EXPIRED")
+				if state.response:
+					raise ProviderError("SURVEY_ALREADY_COMPLETED")
+				source = frappe.get_doc("Installation Note", log.installation_note)
+				if source.customer != state.customer:
+					raise ProviderError("SOURCE_CUSTOMER_CHANGED")
+		with diagnostic_stage("VALIDATE_PAYLOAD"):
+			if not isinstance(payload, dict) or not isinstance(payload.get("text"), str) or not 1 <= len(payload["text"]) <= 4096:
+				raise ProviderError("MESSAGE_TOO_LONG_OR_EMPTY")
+			log.recipient = normalize_mobile(payload["chat_id"], settings.default_country_code)
+			payload["chat_id"] = log.recipient
+		with diagnostic_stage("ENCRYPT_PAYLOAD"):
+			log.encrypted_message = encrypt(json.dumps(payload, ensure_ascii=False))
+		with diagnostic_stage("SAVE_SEND_ATTEMPT"):
+			log.status = "Sending"
+			log.attempts = (log.attempts or 0) + 1
+			log.last_attempt_at = now_datetime()
+			log.save(ignore_permissions=True)
 		# This worker runs only after the source transaction. Commit before the API
 		# so crash recovery can retry the SAME request with the SAME idempotency key.
-		frappe.db.commit()
-		log.provider_message_id = get_provider(settings).send_text(log.recipient, payload["text"], log.name)
-		_finish(log, "Provider Queued")
+		with diagnostic_stage("COMMIT_SEND_ATTEMPT"):
+			frappe.db.commit()
+		with diagnostic_stage("SEND_TO_PROVIDER"):
+			log.provider_message_id = get_provider(settings).send_text(log.recipient, payload["text"], log.name)
+		with diagnostic_stage("SAVE_PROVIDER_RESULT"):
+			_finish(log, "Provider Queued")
 	except ProviderError as error:
 		_finish(log, "Failed", error.code, retryable=error.retryable)
-	except ValueError:
-		_finish(log, "Failed", "INVALID_NUMBER_OR_PAYLOAD")
-	except Exception:
-		_finish(log, "Failed", "CONFIGURATION_OR_INTERNAL_ERROR")
+	except Exception as error:
+		failure = error if isinstance(error, DiagnosticFailure) else DiagnosticFailure("SEND_MESSAGE", error)
+		_record_diagnostic(log.name, failure)
+		_finish(log, "Failed", failure.code)
 
 
 def dispatch_pending():
