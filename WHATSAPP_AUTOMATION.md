@@ -125,6 +125,38 @@ WaPilot إلى الموقع عبر HTTPS. الإعدادات الخارجية و
 ثم أرسل رسالة جديدة من رقم الاختبار. يُتوقع ظهور `accepted` في استجابة Webhook
 وسجل جديد بنوع Customer Reply، ثم Provider Queued بعد قبول WaPilot للتحويل.
 
+### معرفة سبب ignored وإصدار المعالج
+
+بعد نشر تحديث التشخيص وإعادة تشغيل خدمة الويب والعمال، تتضمن استجابة كل طلب
+مصرح به `handler_version: "3"` و`reason`. قد تعرض WaPilot استجابة Frappe داخل
+حقل `body` كنص JSON. مثال:
+
+```json
+{"message":{"status":"ignored","reason":"no_matching_invitation","handler_version":"3"}}
+```
+
+- `whatsapp_disabled`: الإعداد العام Enabled غير مفعّل.
+- `forwarding_disabled`: تحويل ردود العملاء غير مفعّل.
+- `provider_mismatch`: المزود المحدد ليس WaPilot.
+- `unsupported_payload`: لم تصل بيانات JSON ككائن. يظهر أيضًا `payload_format`
+  بقيمة ثابتة مثل `form_data` أو `json_string` لتحديد تنسيق الطلب دون كشف محتواه.
+- `unsupported_message_shape`: لا يطابق غلاف الرسالة الشكل المدعوم.
+- `unsupported_event` / `instance_mismatch`: الحدث أو الـ instance المرسلة لا يطابق الإعداد.
+- `unknown_direction` / `outgoing_message`: اتجاه الرسالة غير محدد أو الرسالة صادرة.
+- `group_or_broadcast`: الرسالة تخص مجموعة أو بث.
+- `invalid_sender_phone`: لم يصل رقم هاتف صالح للمطابقة.
+- `invalid_message_id` / `empty_or_nontext_message`: لا يوجد معرف رسالة صالح أو نص قابل للتحويل.
+- `notification_sender`: الرد صادر من رقم الإشعارات نفسه، ويُتجاهل لمنع الحلقات.
+- `no_matching_invitation`: لم يجد النظام دعوة مقبولة من WaPilot للرقم وهذه الـ instance.
+- `outgoing_echo`: تطابق الرسالة إحدى رسائل النظام الصادرة.
+- `duplicate_message`: سُجلت هذه الرسالة من قبل؛ لن ينشئ الطلب مهمة ثانية.
+- `reply_queued` مع `status: accepted`: تم تسجيل مهمة التحويل، وتُراجع حالتها في Message Log.
+
+إذا لم يظهر `handler_version`، فإن الاستجابة لم تصدر من المعالج المحدث؛ راجع
+وصول ملف التحديث إلى سيرفر الموقع وإعادة تشغيل خدمة الويب، وليس عمال الخلفية
+فقط. لا يحتاج هذا التشخيص إلى Migration أو تغيير رابط Webhook. لا تتضمن أسباب
+التجاهل نص الرد أو رقم الهاتف أو المفاتيح أو رابط الاستبيان الخاص.
+
 ## تشخيص خطأ تجهيز الرسالة
 
 إذا ظهر الخطأ العام القديم `CONFIGURATION_OR_INTERNAL_ERROR` مع صفر محاولات، حدّث

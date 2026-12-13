@@ -19,6 +19,7 @@ from c4sky.whatsapp.phone import normalize_mobile
 from c4sky.whatsapp.template import validate_template
 
 LOG = "WhatsApp Message Log"
+WEBHOOK_HANDLER_VERSION = "3"
 INVITE_PURPOSES = ("Survey Invitation", "Test Survey")
 GATES = {"Survey Invitation": "send_on_installation_submit", "Survey Completion": "notify_survey_completion",
 	"Customer Reply": "forward_customer_replies"}
@@ -277,45 +278,71 @@ def get_webhook_url():
 
 def parse_incoming(payload, instance):
 	"""Accept the documented envelope and WaPilot's observed flat QR payload."""
+	return _parse_incoming(payload, instance)[0]
+
+
+def _parse_incoming(payload, instance):
+	"""Return a fixed diagnostic reason, never include rejected data in responses."""
 	if not isinstance(payload, dict):
-		return None
+		return None, "unsupported_payload"
 	# Supplied metadata must match; flat QR callbacks omit both fields. Those
 	# callbacks are scoped by the private URL checked in receive_webhook.
 	if "event" in payload and payload["event"] != "message":
-		return None
+		return None, "unsupported_event"
 	if "instance_id" in payload and payload["instance_id"] != instance:
-		return None
+		return None, "instance_mismatch"
 	if "message" in payload:
 		message = payload["message"]
 		if not isinstance(message, dict) or payload.get("event") != "message" or payload.get("instance_id") != instance:
-			return None
+			return None, "unsupported_message_shape"
 		sender, text = message.get("chat_id"), message.get("text")
 	else:
 		message = payload
 		# A flat callback must explicitly identify an inbound message. Its LID is
 		# an opaque chat identifier, never a phone number. Use WaPilot's phone field.
-		if message.get("fromMe") not in (False, 0, "false", "0"):
-			return None
 		sender, text = message.get("phone"), message.get("body")
 	for data in (payload, message):
 		if any(data.get(key) in (True, 1, "true", "1") for key in ("fromMe", "from_me", "is_from_me")):
-			return None
+			return None, "outgoing_message"
 		for key in ("from", "to", "chatId", "chat_id"):
 			chat = data.get(key)
 			if isinstance(chat, str) and chat.endswith(("@g.us", "@broadcast", "@newsletter")):
-				return None
+				return None, "group_or_broadcast"
 		if data.get("participant"):
-			return None
+			return None, "group_or_broadcast"
+	if "message" not in payload and message.get("fromMe") not in (False, 0, "false", "0"):
+		return None, "unknown_direction"
 	message_id = message.get("id")
-	if not isinstance(message_id, str) or not 1 <= len(message_id) <= 255 or not isinstance(text, str) or not text.strip():
-		return None
+	if not isinstance(message_id, str) or not 1 <= len(message_id) <= 255:
+		return None, "invalid_message_id"
+	if not isinstance(text, str) or not text.strip():
+		return None, "empty_or_nontext_message"
 	if message_id.startswith("true_"):
-		return None
+		return None, "outgoing_message"
 	try:
 		sender = normalize_mobile(sender)
 	except ValueError:
-		return None
-	return {"id": message_id, "sender": sender, "text": text[:3000]}
+		return None, "invalid_sender_phone"
+	return {"id": message_id, "sender": sender, "text": text[:3000]}, None
+
+
+def _webhook_result(status, reason, payload_format=None):
+	result = {"status": status, "reason": reason, "handler_version": WEBHOOK_HANDLER_VERSION}
+	if payload_format:
+		result["payload_format"] = payload_format
+	return result
+
+
+def _payload_format(payload):
+	if isinstance(payload, dict):
+		return "json_object"
+	if isinstance(payload, list):
+		return "json_array"
+	if isinstance(payload, str):
+		return "json_string"
+	if getattr(frappe.request, "mimetype", None) in ("application/x-www-form-urlencoded", "multipart/form-data"):
+		return "form_data"
+	return "empty_or_non_json"
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
@@ -327,16 +354,24 @@ def receive_webhook(key=None, **kwargs):
 	secret = settings.get_password("webhook_secret", raise_exception=False) or ""
 	if not secret or not isinstance(supplied, str) or not secrets.compare_digest(secret, supplied):
 		frappe.throw(_("Invalid webhook credential."), frappe.PermissionError)
-	if not settings.enabled or not settings.forward_customer_replies or settings.provider != "WaPilot":
-		return {"status": "ignored"}
+	if not settings.enabled:
+		return _webhook_result("ignored", "whatsapp_disabled")
+	if not settings.forward_customer_replies:
+		return _webhook_result("ignored", "forwarding_disabled")
+	if settings.provider != "WaPilot":
+		return _webhook_result("ignored", "provider_mismatch")
 	if (frappe.request.content_length or 0) > 65536:
 		frappe.throw(_("Webhook payload is too large."))
-	event = parse_incoming(frappe.request.get_json(silent=True), settings.instance_unique_name)
+	payload = frappe.request.get_json(silent=True)
+	event, reason = _parse_incoming(payload, settings.instance_unique_name)
 	if not event:
-		return {"status": "ignored"}
+		return _webhook_result("ignored", reason, _payload_format(payload))
 	target = normalize_mobile(settings.notification_mobile_number, settings.default_country_code)
 	if event["sender"] == target:
-		return {"status": "ignored"}
+		return _webhook_result("ignored", "notification_sender")
+	source = f"{settings.instance_unique_name}:{event['id']}"
+	if frappe.db.exists(LOG, _log_name("Customer Reply", source)):
+		return _webhook_result("ignored", "duplicate_message")
 	rows = frappe.db.sql(
 		"""select installation_note, encrypted_message, provider_message_id from `tabWhatsApp Message Log`
 		where purpose in ('Survey Invitation','Test Survey') and status='Provider Queued'
@@ -344,16 +379,16 @@ def receive_webhook(key=None, **kwargs):
 		(event["sender"], settings.instance_unique_name), as_dict=True,
 	)
 	if not rows:
-		return {"status": "ignored"}
+		return _webhook_result("ignored", "no_matching_invitation")
 	for row in rows:
 		if row.provider_message_id == event["id"] or json.loads(decrypt(row.encrypted_message)).get("text", "")[:3000] == event["text"]:
-			return {"status": "ignored"}
+			return _webhook_result("ignored", "outgoing_echo")
 	notes = list(dict.fromkeys(row.installation_note for row in rows if row.installation_note))
 	reference = notes[0] if len(notes) == 1 else "أكثر من طلب محتمل: " + ", ".join(notes)
 	text = f"رد وارد من العميل\nرقم المرسل: {event['sender']}\nمرجع التركيب: {reference}\nنص الرد:\n{event['text']}"
-	_record(settings, "Customer Reply", f"{settings.instance_unique_name}:{event['id']}",
+	_record(settings, "Customer Reply", source,
 		note=notes[0] if len(notes) == 1 else None, payload={"chat_id": target, "text": text[:4096]})
-	return {"status": "accepted"}
+	return _webhook_result("accepted", "reply_queued")
 
 
 @frappe.whitelist()

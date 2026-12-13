@@ -137,6 +137,12 @@ class TestWhatsAppMessaging(unittest.TestCase):
 			"chatId": "777000111222@lid", "fromMe": False, "hasMedia": False,
 			"participant": None, **overrides}
 
+	def assert_webhook_result(self, result, status, reason, payload_format=None):
+		expected = {"status": status, "reason": reason, "handler_version": "3"}
+		if payload_format:
+			expected["payload_format"] = payload_format
+		self.assertEqual(result, expected)
+
 	def prepare_webhook(self, payload=None):
 		outgoing = self.record()
 		self.module.send_message(outgoing.name)
@@ -317,7 +323,7 @@ class TestWhatsAppMessaging(unittest.TestCase):
 
 	def test_customer_reply_is_forwarded_once_to_notification_number(self):
 		self.prepare_webhook()
-		self.assertEqual(self.module.receive_webhook(), {"status": "accepted"})
+		self.assert_webhook_result(self.module.receive_webhook(), "accepted", "reply_queued")
 		self.module.receive_webhook()
 		incoming = [log for log in self.logs.values() if log.purpose == "Customer Reply"]
 		self.assertEqual(len(incoming), 1)
@@ -334,7 +340,7 @@ class TestWhatsAppMessaging(unittest.TestCase):
 
 	def test_flat_qr_reply_is_forwarded_once_using_existing_invitation(self):
 		self.prepare_webhook(self.flat_webhook())
-		self.assertEqual(self.module.receive_webhook(), {"status": "accepted"})
+		self.assert_webhook_result(self.module.receive_webhook(), "accepted", "reply_queued")
 		lookup = self.frappe.db.sql.call_args
 		self.assertEqual(lookup.args[1], ("201119997599", "instance4026"))
 		self.module.receive_webhook()
@@ -372,21 +378,67 @@ class TestWhatsAppMessaging(unittest.TestCase):
 			self.module.receive_webhook()
 		self.frappe.request.args = {"key": "private-webhook-key"}
 		self.frappe.request.get_json.return_value = self.flat_webhook(phone="201006676145")
-		self.assertEqual(self.module.receive_webhook(), {"status": "ignored"})
+		self.assert_webhook_result(self.module.receive_webhook(), "ignored", "notification_sender")
 		self.assertFalse(any(log.purpose == "Customer Reply" for log in self.logs.values()))
+
+	def test_webhook_reports_each_disabled_gate_without_reading_payload(self):
+		for field, value, reason in (("enabled", 0, "whatsapp_disabled"),
+			("forward_customer_replies", 0, "forwarding_disabled"), ("provider", "Other", "provider_mismatch")):
+			original = self.settings[field]
+			self.settings[field] = value
+			self.assert_webhook_result(self.module.receive_webhook(), "ignored", reason)
+			self.settings[field] = original
+		self.frappe.request.get_json.assert_not_called()
+
+	def test_webhook_reports_parser_rejection_without_returning_message_data(self):
+		cases = (({"event": "message.any"}, "unsupported_event"),
+			({"instance_id": "Other"}, "instance_mismatch"), ({"message": "bad shape"}, "unsupported_message_shape"),
+			({"fromMe": None}, "unknown_direction"), ({"fromMe": True}, "outgoing_message"),
+			({"chatId": "123@g.us"}, "group_or_broadcast"), ({"id": None}, "invalid_message_id"),
+			({"body": None}, "empty_or_nontext_message"), ({"phone": None}, "invalid_sender_phone"))
+		for overrides, reason in cases:
+			with self.subTest(reason=reason):
+				payload = self.flat_webhook(**overrides)
+				payload["private_debug"] = "API_SECRET_72 https://private.example/#token=PRIVATE_91"
+				self.frappe.request.get_json.return_value = payload
+				result = self.module.receive_webhook()
+				self.assert_webhook_result(result, "ignored", reason, "json_object")
+				self.assertNotIn("API_SECRET_72", json.dumps(result))
+				self.assertNotIn("PRIVATE_91", json.dumps(result))
+				self.assertNotIn("201119997599", json.dumps(result))
+
+	def test_webhook_reports_safe_payload_format_for_non_object_requests(self):
+		for payload, mimetype, expected in (("PRIVATE_BODY_52", "application/json", "json_string"),
+			([], "application/json", "json_array"), (None, "application/x-www-form-urlencoded", "form_data"),
+			(None, "multipart/form-data", "form_data"), (None, "text/plain", "empty_or_non_json")):
+			with self.subTest(mimetype=mimetype, expected=expected):
+				self.frappe.request.mimetype = mimetype
+				self.frappe.request.get_json.return_value = payload
+				result = self.module.receive_webhook()
+				self.assert_webhook_result(result, "ignored", "unsupported_payload", expected)
+				self.assertNotIn("PRIVATE_BODY_52", json.dumps(result))
+		self.assertEqual(self.logs, {})
+
+	def test_webhook_duplicate_has_explicit_reason_and_no_second_outbox_job(self):
+		self.prepare_webhook(self.flat_webhook())
+		self.assert_webhook_result(self.module.receive_webhook(), "accepted", "reply_queued")
+		callbacks = len(self.after_commit)
+		self.assert_webhook_result(self.module.receive_webhook(), "ignored", "duplicate_message")
+		self.assertEqual(len(self.after_commit), callbacks)
+		self.assertEqual(len([log for log in self.logs.values() if log.purpose == "Customer Reply"]), 1)
 
 	def test_notification_target_outbound_echo_and_unknown_sender_not_forwarded(self):
 		outgoing = self.prepare_webhook()
 		self.frappe.request.get_json.return_value = self.webhook(chat_id="201006676145")
-		self.assertEqual(self.module.receive_webhook(), {"status": "ignored"})
+		self.assert_webhook_result(self.module.receive_webhook(), "ignored", "notification_sender")
 		self.frappe.request.get_json.return_value = self.webhook(text=json.loads(outgoing.encrypted_message[4:])["text"])
-		self.assertEqual(self.module.receive_webhook(), {"status": "ignored"})
+		self.assert_webhook_result(self.module.receive_webhook(), "ignored", "outgoing_echo")
 		self.frappe.request.get_json.return_value = self.webhook(id="provider-id-1")
-		self.assertEqual(self.module.receive_webhook(), {"status": "ignored"})
+		self.assert_webhook_result(self.module.receive_webhook(), "ignored", "outgoing_echo")
 		self.frappe.db.sql.return_value = []
 		self.frappe.db.sql.side_effect = None
 		self.frappe.request.get_json.return_value = self.webhook()
-		self.assertEqual(self.module.receive_webhook(), {"status": "ignored"})
+		self.assert_webhook_result(self.module.receive_webhook(), "ignored", "no_matching_invitation")
 
 	def test_ambiguous_number_does_not_claim_one_installation(self):
 		self.prepare_webhook()
