@@ -276,16 +276,40 @@ def get_webhook_url():
 
 
 def parse_incoming(payload, instance):
-	if not isinstance(payload, dict) or payload.get("event") != "message" or payload.get("instance_id") != instance:
+	"""Accept the documented envelope and WaPilot's observed flat QR payload."""
+	if not isinstance(payload, dict):
 		return None
-	message = payload.get("message")
-	if not isinstance(message, dict):
+	# Supplied metadata must match; flat QR callbacks omit both fields. Those
+	# callbacks are scoped by the private URL checked in receive_webhook.
+	if "event" in payload and payload["event"] != "message":
 		return None
+	if "instance_id" in payload and payload["instance_id"] != instance:
+		return None
+	if "message" in payload:
+		message = payload["message"]
+		if not isinstance(message, dict) or payload.get("event") != "message" or payload.get("instance_id") != instance:
+			return None
+		sender, text = message.get("chat_id"), message.get("text")
+	else:
+		message = payload
+		# A flat callback must explicitly identify an inbound message. Its LID is
+		# an opaque chat identifier, never a phone number. Use WaPilot's phone field.
+		if message.get("fromMe") not in (False, 0, "false", "0"):
+			return None
+		sender, text = message.get("phone"), message.get("body")
 	for data in (payload, message):
 		if any(data.get(key) in (True, 1, "true", "1") for key in ("fromMe", "from_me", "is_from_me")):
 			return None
-	message_id, sender, text = message.get("id"), message.get("chat_id"), message.get("text")
+		for key in ("from", "to", "chatId", "chat_id"):
+			chat = data.get(key)
+			if isinstance(chat, str) and chat.endswith(("@g.us", "@broadcast", "@newsletter")):
+				return None
+		if data.get("participant"):
+			return None
+	message_id = message.get("id")
 	if not isinstance(message_id, str) or not 1 <= len(message_id) <= 255 or not isinstance(text, str) or not text.strip():
+		return None
+	if message_id.startswith("true_"):
 		return None
 	try:
 		sender = normalize_mobile(sender)

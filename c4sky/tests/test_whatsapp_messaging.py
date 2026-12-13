@@ -131,6 +131,12 @@ class TestWhatsAppMessaging(unittest.TestCase):
 		return {"event": "message", "instance_id": "instance4026", "message": {
 			"id": "inbound-1", "chat_id": "201119997599@c.us", "text": "شكراً", **overrides}}
 
+	def flat_webhook(self, **overrides):
+		return {"id": "false_777000111222@lid_EVENT_1", "to": None, "ack": 2,
+			"body": "Test", "from": "777000111222@lid", "phone": "201119997599",
+			"chatId": "777000111222@lid", "fromMe": False, "hasMedia": False,
+			"participant": None, **overrides}
+
 	def prepare_webhook(self, payload=None):
 		outgoing = self.record()
 		self.module.send_message(outgoing.name)
@@ -320,6 +326,54 @@ class TestWhatsAppMessaging(unittest.TestCase):
 		self.assertEqual(args[0], "201006676145")
 		self.assertIn("201119997599", args[1])
 		self.assertIn("شكراً", args[1])
+
+	def test_flat_qr_payload_uses_phone_and_body_not_lid(self):
+		event = self.module.parse_incoming(self.flat_webhook(), "instance4026")
+		self.assertEqual(event, {"id": "false_777000111222@lid_EVENT_1", "sender": "201119997599", "text": "Test"})
+		self.assertNotIn("777000111222", event["sender"])
+
+	def test_flat_qr_reply_is_forwarded_once_using_existing_invitation(self):
+		self.prepare_webhook(self.flat_webhook())
+		self.assertEqual(self.module.receive_webhook(), {"status": "accepted"})
+		lookup = self.frappe.db.sql.call_args
+		self.assertEqual(lookup.args[1], ("201119997599", "instance4026"))
+		self.module.receive_webhook()
+		incoming = [log for log in self.logs.values() if log.purpose == "Customer Reply"]
+		self.assertEqual(len(incoming), 1)
+		self.assertEqual(incoming[0].installation_note, "NOTE-1")
+		self.module.send_message(incoming[0].name)
+		args = self.callbacks_provider.send_text.call_args.args
+		self.assertEqual(args[0], "201006676145")
+		self.assertIn("Test", args[1])
+		self.assertIn("201119997599", args[1])
+
+	def test_flat_qr_does_not_use_lid_as_fallback_for_missing_phone(self):
+		for phone in (None, "", "777000111222@lid", "777000111222@g.us", 201119997599):
+			with self.subTest(phone=phone):
+				self.assertIsNone(self.module.parse_incoming(self.flat_webhook(phone=phone), "instance4026"))
+
+	def test_flat_qr_rejects_outgoing_unknown_direction_groups_and_other_events(self):
+		for overrides in ({"fromMe": True}, {"fromMe": "true"}, {"fromMe": None},
+			{"from_me": True}, {"id": "true_777000111222@lid_EVENT_2"},
+			{"from": "123@g.us"}, {"chatId": "123@g.us"}, {"to": "status@broadcast"},
+			{"chatId": "123@newsletter"}, {"participant": "201119997599@c.us"},
+			{"event": "message.any"}, {"instance_id": "another_instance"}, {"body": ""}, {"body": None}):
+			with self.subTest(overrides=overrides):
+				self.assertIsNone(self.module.parse_incoming(self.flat_webhook(**overrides), "instance4026"))
+		payload = self.flat_webhook(); del payload["fromMe"]
+		self.assertIsNone(self.module.parse_incoming(payload, "instance4026"))
+		payload = self.flat_webhook(event="message", instance_id="instance4026")
+		self.assertIsNotNone(self.module.parse_incoming(payload, "instance4026"))
+
+	def test_flat_qr_still_requires_webhook_secret_and_excludes_notification_target(self):
+		self.prepare_webhook(self.flat_webhook())
+		self.frappe.request.args = {"key": "wrong"}
+		with self.assertRaises(PermissionError):
+			self.module.receive_webhook()
+		self.frappe.request.args = {"key": "private-webhook-key"}
+		self.frappe.request.get_json.return_value = self.flat_webhook(phone="201006676145")
+		self.assertEqual(self.module.receive_webhook(), {"status": "ignored"})
+		self.assertFalse(any(log.purpose == "Customer Reply" for log in self.logs.values()))
 
 	def test_notification_target_outbound_echo_and_unknown_sender_not_forwarded(self):
 		outgoing = self.prepare_webhook()
