@@ -97,7 +97,7 @@ class TestWhatsAppMessaging(unittest.TestCase):
 			"c4sky.c4sky.doctype.whatsapp_settings.whatsapp_settings": self.controller})
 		self.patcher.start()
 		self.addCleanup(self.patcher.stop)
-		for name in ("errors", "phone", "template", "diagnostics"):
+		for name in ("errors", "phone", "template", "diagnostics", "media"):
 			module = load("_whatsapp_" + name, APP / "whatsapp" / (name + ".py"))
 			self.patcher_values = patch.dict(sys.modules, {"c4sky.whatsapp." + name: module})
 			self.patcher_values.start()
@@ -141,7 +141,7 @@ class TestWhatsAppMessaging(unittest.TestCase):
 			"participant": None, **overrides}
 
 	def assert_webhook_result(self, result, status, reason, payload_format=None):
-		expected = {"status": status, "reason": reason, "handler_version": "4"}
+		expected = {"status": status, "reason": reason, "handler_version": "5"}
 		if payload_format:
 			expected["payload_format"] = payload_format
 		self.assertEqual(result, expected)

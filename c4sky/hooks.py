@@ -312,10 +312,10 @@ permission_query_conditions = {
     "Installation Note": "c4sky.installation_workflow.note_query",
 }
 
-after_migrate = ["c4sky.workflow_migration.execute", "c4sky.whatsapp.migration.execute"]
+after_migrate = ["c4sky.workflow_migration.execute", "c4sky.whatsapp.migration.execute", "c4sky.whatsapp.migration.initialize_media"]
 
 scheduler_events = {
-    "cron": {"*/5 * * * *": ["c4sky.whatsapp.messaging.dispatch_pending"]},
+    "cron": {"*/5 * * * *": ["c4sky.whatsapp.messaging.dispatch_pending", "c4sky.whatsapp.tracking.queue_status_refreshes"]},
 }
 
 override_doctype_class = {

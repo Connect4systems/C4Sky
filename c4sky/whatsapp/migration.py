@@ -14,3 +14,16 @@ def execute():
 		if not rows or (field != "test_mode" and not rows[0][0]):
 			frappe.db.set_single_value("WhatsApp Settings", field, value)
 	frappe.get_doc({"doctype": "Patch Log", "patch": marker}).insert(ignore_permissions=True)
+
+
+def initialize_media():
+	from c4sky.whatsapp.media import DEFAULT_HOSTS
+
+	marker = "c4sky.whatsapp.media_settings_v1"
+	if frappe.db.exists("Patch Log", {"patch": marker}):
+		return
+	for field, value in {"media_max_mb": 20, "media_download_hosts": DEFAULT_HOSTS}.items():
+		rows = frappe.db.sql("select value from `tabSingles` where doctype=%s and field=%s", ("WhatsApp Settings", field))
+		if not rows or not rows[0][0]:
+			frappe.db.set_single_value("WhatsApp Settings", field, value)
+	frappe.get_doc({"doctype": "Patch Log", "patch": marker}).insert(ignore_permissions=True)

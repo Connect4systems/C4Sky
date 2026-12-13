@@ -5,7 +5,7 @@
  "issingle": 1,
  "engine": "InnoDB",
  "track_changes": 1,
- "field_order": ["enabled", "provider", "default_country_code", "test_mode", "test_mobile_number", "provider_configuration", "api_base_url", "api_token", "connection_type", "instance_unique_name", "survey_configuration", "send_on_installation_submit", "message_template", "survey_link_expiry_days", "notifications_section", "notification_mobile_number", "notify_survey_completion", "forward_customer_replies", "webhook_secret"],
+ "field_order": ["enabled", "provider", "default_country_code", "test_mode", "test_mobile_number", "provider_configuration", "api_base_url", "api_token", "connection_type", "instance_unique_name", "survey_configuration", "send_on_installation_submit", "message_template", "survey_link_expiry_days", "notifications_section", "notification_mobile_number", "notify_survey_completion", "forward_customer_replies", "forward_media_replies", "media_max_mb", "media_download_hosts", "webhook_secret"],
  "fields": [
   {"fieldname": "enabled", "label": "Enabled", "fieldtype": "Check", "default": "0"},
   {"fieldname": "provider", "label": "Provider", "fieldtype": "Select", "options": "WaPilot", "default": "WaPilot", "reqd": 1, "description": "WaPilot is the first supported provider. Additional providers can be added through adapters."},
@@ -25,6 +25,9 @@
   {"fieldname": "notification_mobile_number", "label": "Notification Mobile Number", "fieldtype": "Data", "default": "01006676145", "description": "Receives customer text replies and survey completion summaries."},
   {"fieldname": "notify_survey_completion", "label": "Notify on Survey Completion", "fieldtype": "Check", "default": "0"},
   {"fieldname": "forward_customer_replies", "label": "Forward Customer Replies", "fieldtype": "Check", "default": "0", "description": "Requires the private Webhook URL to be configured in WaPilot for the message event."},
+  {"fieldname": "forward_media_replies", "label": "Forward Images, Voice and Files", "fieldtype": "Check", "default": "0", "description": "Forward attachments to the notification number. If disabled or unavailable, send a text notice instead."},
+  {"fieldname": "media_max_mb", "label": "Maximum Attachment Size (MiB)", "fieldtype": "Int", "default": "20", "description": "1–50 MiB. Provider image and voice limits are also enforced."},
+  {"fieldname": "media_download_hosts", "label": "Allowed Media Download Hosts", "fieldtype": "Small Text", "default": "api.wapilot.net\n2b7da87de71c61706faea62e3600511f.r2.cloudflarestorage.com", "description": "Exact HTTPS storage hostnames, one per line. Downloads do not forward API credentials or follow redirects."},
   {"fieldname": "webhook_secret", "label": "Webhook Secret", "fieldtype": "Password", "read_only": 1, "hidden": 1}
  ],
  "permissions": [

@@ -7,12 +7,20 @@ from frappe import _
 from frappe.model.document import Document
 
 from c4sky.whatsapp import get_provider
+from c4sky.whatsapp.media import allowed_hosts
 from c4sky.whatsapp.phone import normalize_mobile
 from c4sky.whatsapp.template import validate_template
 
 
 class WhatsAppSettings(Document):
 	def validate(self):
+		media_max = getattr(self, "media_max_mb", None)
+		if media_max is not None and not 1 <= media_max <= 50:
+			frappe.throw(_("Maximum Attachment Size must be between 1 and 50 MiB."))
+		try:
+			allowed_hosts(getattr(self, "media_download_hosts", ""))
+		except ValueError:
+			frappe.throw(_("Enter exact media hostnames without URLs or wildcards."))
 		if not re.fullmatch(r"[1-9][0-9]{0,2}", self.default_country_code or ""):
 			frappe.throw(_("Enter a country code of 1 to 3 digits without + or leading zeros."))
 		if not self.survey_link_expiry_days or self.survey_link_expiry_days < 1:

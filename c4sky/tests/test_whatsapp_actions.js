@@ -52,6 +52,11 @@ async function main() {
 	buttons.clear(); frm.doc.status = "Provider Queued";
 	handlers["WhatsApp Message Log"].refresh(frm);
 	assert.equal(buttons.size, 0);
+	frm.doc.provider_message_id = "provider-id-1";
+	handlers["WhatsApp Message Log"].refresh(frm);
+	await buttons.get("Refresh Delivery Status")();
+	assert.equal(calls.at(-1).method, "c4sky.whatsapp.tracking.refresh_status");
+	assert.equal(calls.at(-1).args.message_name, "WA-1");
 	console.log("WhatsApp settings and retry action checks passed.");
 }
 

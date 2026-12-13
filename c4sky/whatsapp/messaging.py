@@ -15,14 +15,16 @@ from frappe.utils.password import decrypt, encrypt
 from c4sky.whatsapp import get_provider
 from c4sky.whatsapp.diagnostics import DiagnosticFailure, diagnostic_stage, diagnostic_summary
 from c4sky.whatsapp.errors import ProviderError
+from c4sky.whatsapp.media import describe_media, fetch_media
 from c4sky.whatsapp.phone import normalize_mobile
 from c4sky.whatsapp.template import validate_template
 
 LOG = "WhatsApp Message Log"
-WEBHOOK_HANDLER_VERSION = "4"
+WEBHOOK_HANDLER_VERSION = "5"
 INVITE_PURPOSES = ("Survey Invitation", "Test Survey")
 GATES = {"Survey Invitation": "send_on_installation_submit", "Survey Completion": "notify_survey_completion",
-	"Customer Reply": "forward_customer_replies"}
+	"Customer Reply": "forward_customer_replies", "Customer Attachment": "forward_customer_replies",
+	"Attachment Notice": "forward_customer_replies"}
 RATING_LABELS = {
 	"safety_standard": "السلامة والجودة", "staff_performance": "احترافية الفريق",
 	"communication": "التواصل والاستجابة", "overall_performance": "الأداء العام",
@@ -58,6 +60,9 @@ def _record(settings, purpose, source, note=None, report=None, payload=None):
 	})
 	if payload:
 		log.encrypted_message = encrypt(json.dumps(payload, ensure_ascii=False))
+		log.related_message_log = payload.get("related_log")
+		if payload.get("media"):
+			log.reply_kind = payload["media"].get("kind")
 	log.insert(ignore_permissions=True, ignore_if_duplicate=True, set_name=name)
 	frappe.db.after_commit.add(lambda: _enqueue_safely(name))
 	return name
@@ -152,15 +157,28 @@ def _finish(log, status, error=None, retryable=False):
 	log.save(ignore_permissions=True)
 
 
+def _attachment_notice(log, settings, payload, error_code):
+	"""Use a SEPARATE idempotency key; never replace an uncertain media upload."""
+	if log.purpose != "Customer Attachment" or not payload:
+		return
+	text = ("تعذر تحويل المرفق أو تأكيد استلامه. يرجى مراجعة العميل.\n"
+		f"السبب: {error_code}\n{payload.get('caption', '')}")[:4096]
+	_record(settings, "Attachment Notice", log.name, note=log.installation_note,
+		payload={"chat_id": payload["chat_id"], "text": text, "related_log": log.name})
+
+
 def send_message(message_name):
 	"""Background-job entry point. Persist an immutable payload before network I/O."""
 	log = _read_log(message_name)
-	if not log or log.status in ("Provider Queued", "Skipped"):
+	if not log or log.status in ("Provider Queued", "Sent", "Delivered", "Read", "Played", "Delivery Failed", "Skipped"):
 		return
 	if log.status == "Sending" and log.last_attempt_at and get_datetime(log.last_attempt_at) > now_datetime() - timedelta(minutes=5):
 		return
 	if log.status == "Sending" and (log.attempts or 0) >= 3:
 		_finish(log, "Failed", "UNCERTAIN_PROVIDER_RESULT")
+		if log.purpose == "Customer Attachment":
+			settings = frappe.get_single("WhatsApp Settings")
+			_attachment_notice(log, settings, json.loads(decrypt(log.encrypted_message)), "UNCERTAIN_PROVIDER_RESULT")
 		return
 	settings = frappe.get_single("WhatsApp Settings")
 	if _is_paused(log, settings):
@@ -174,6 +192,7 @@ def send_message(message_name):
 	):
 		_finish(log, "Failed", "PROVIDER_CONFIGURATION_CHANGED")
 		return
+	payload = None
 	try:
 		with diagnostic_stage("PREPARE_MESSAGE"):
 			payload = _prepare_payload(log, settings)
@@ -192,10 +211,19 @@ def send_message(message_name):
 				if source.customer != state.customer:
 					raise ProviderError("SOURCE_CUSTOMER_CHANGED")
 		with diagnostic_stage("VALIDATE_PAYLOAD"):
-			if not isinstance(payload, dict) or not isinstance(payload.get("text"), str) or not 1 <= len(payload["text"]) <= 4096:
+			is_media = log.purpose == "Customer Attachment"
+			if not isinstance(payload, dict) or (not is_media and (not isinstance(payload.get("text"), str) or not 1 <= len(payload["text"]) <= 4096)):
 				raise ProviderError("MESSAGE_TOO_LONG_OR_EMPTY")
 			log.recipient = normalize_mobile(payload["chat_id"], settings.default_country_code)
 			payload["chat_id"] = log.recipient
+		media = None
+		if is_media:
+			with diagnostic_stage("FETCH_CUSTOMER_MEDIA"):
+				if not settings.get("forward_media_replies"):
+					raise ProviderError("MEDIA_FORWARDING_DISABLED")
+				media = fetch_media(payload["media"], settings)
+				log.reply_kind = media["kind"]
+				log.media_filename = media["filename"]
 		with diagnostic_stage("ENCRYPT_PAYLOAD"):
 			log.encrypted_message = encrypt(json.dumps(payload, ensure_ascii=False))
 		with diagnostic_stage("SAVE_SEND_ATTEMPT"):
@@ -208,15 +236,20 @@ def send_message(message_name):
 		with diagnostic_stage("COMMIT_SEND_ATTEMPT"):
 			frappe.db.commit()
 		with diagnostic_stage("SEND_TO_PROVIDER"):
-			log.provider_message_id = get_provider(settings).send_text(log.recipient, payload["text"], log.name)
+			provider = get_provider(settings)
+			log.provider_message_id = (provider.send_media(log.recipient, media, payload.get("caption"), log.name)
+				if is_media else provider.send_text(log.recipient, payload["text"], log.name))
 		with diagnostic_stage("SAVE_PROVIDER_RESULT"):
 			_finish(log, "Provider Queued")
 	except ProviderError as error:
 		_finish(log, "Failed", error.code, retryable=error.retryable)
+		if not error.retryable or (log.attempts or 0) >= 3:
+			_attachment_notice(log, settings, payload, error.code)
 	except Exception as error:
 		failure = error if isinstance(error, DiagnosticFailure) else DiagnosticFailure("SEND_MESSAGE", error)
 		_record_diagnostic(log.name, failure)
 		_finish(log, "Failed", failure.code)
+		_attachment_notice(log, settings, payload, failure.code)
 
 
 def dispatch_pending():
@@ -357,7 +390,8 @@ def _parse_incoming(payload, instance):
 	message_id = message.get("id")
 	if not isinstance(message_id, str) or not 1 <= len(message_id) <= 255:
 		return None, "invalid_message_id"
-	if not isinstance(text, str) or not text.strip():
+	media = describe_media(message)
+	if (not isinstance(text, str) or not text.strip()) and not media:
 		return None, "empty_or_nontext_message"
 	if message_id.startswith("true_"):
 		return None, "outgoing_message"
@@ -365,7 +399,10 @@ def _parse_incoming(payload, instance):
 		sender = normalize_mobile(sender)
 	except ValueError:
 		return None, "invalid_sender_phone"
-	return {"id": message_id, "sender": sender, "text": text[:3000]}, None
+	event = {"id": message_id, "sender": sender, "text": text[:3000] if isinstance(text, str) else ""}
+	if media:
+		event["media"] = media
+	return event, None
 
 
 def _read_webhook_payload():
@@ -432,7 +469,7 @@ def receive_webhook(key=None, **kwargs):
 		return _webhook_result("ignored", "duplicate_message")
 	rows = frappe.db.sql(
 		"""select installation_note, encrypted_message, provider_message_id from `tabWhatsApp Message Log`
-		where purpose in ('Survey Invitation','Test Survey') and status='Provider Queued'
+		where purpose in ('Survey Invitation','Test Survey') and status in ('Provider Queued','Sent','Delivered','Read','Played')
 		and recipient=%s and instance_unique_name=%s order by creation desc limit 6""",
 		(event["sender"], settings.instance_unique_name), as_dict=True,
 	)
@@ -444,8 +481,17 @@ def receive_webhook(key=None, **kwargs):
 	notes = list(dict.fromkeys(row.installation_note for row in rows if row.installation_note))
 	reference = notes[0] if len(notes) == 1 else "أكثر من طلب محتمل: " + ", ".join(notes)
 	text = f"رد وارد من العميل\nرقم المرسل: {event['sender']}\nمرجع التركيب: {reference}\nنص الرد:\n{event['text']}"
-	_record(settings, "Customer Reply", source,
+	media = event.get("media")
+	if media:
+		kind = {"image": "صورة", "voice": "رسالة صوتية", "file": "ملف"}.get(media["kind"], "مرفق غير مدعوم")
+		text += f"\nنوع المرفق: {kind}"
+		if not settings.get("forward_media_replies"):
+			text += "\nتحويل المرفقات غير مفعّل؛ يرجى مراجعة العميل لاستلام المرفق."
+	parent = _record(settings, "Customer Reply", source,
 		note=notes[0] if len(notes) == 1 else None, payload={"chat_id": target, "text": text[:4096]})
+	if media and settings.get("forward_media_replies"):
+		_record(settings, "Customer Attachment", source, note=notes[0] if len(notes) == 1 else None,
+			payload={"chat_id": target, "media": media, "caption": text[:2000], "related_log": parent})
 	return _webhook_result("accepted", "reply_queued")
 
 

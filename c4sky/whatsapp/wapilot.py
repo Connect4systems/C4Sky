@@ -110,3 +110,59 @@ class WaPilotProvider:
 		if not message_id or len(message_id) > 140:
 			raise ProviderError("INVALID_RESPONSE", retryable=True)
 		return message_id
+
+	def get_message_status(self, message_id):
+		if not re.fullmatch(r"[A-Za-z0-9_-]{1,140}", message_id or ""):
+			raise ProviderError("INVALID_MESSAGE_ID")
+		token = self.require_credentials(require_instance=True)
+		prefix = "official/" if self.settings.connection_type == "Official" else ""
+		try:
+			response = requests.get(
+				f"{BASE_URL}/{prefix}{quote(self.settings.instance_unique_name, safe='')}/messages/{message_id}",
+				headers={"token": token, "Accept": "application/json"}, timeout=20, allow_redirects=False,
+			)
+		except requests.RequestException:
+			raise ProviderError("STATUS_NETWORK_ERROR", retryable=True) from None
+		if response.status_code != 200:
+			raise ProviderError(f"STATUS_HTTP_{response.status_code}")
+		try:
+			result = response.json()
+		except ValueError:
+			raise ProviderError("INVALID_STATUS_RESPONSE") from None
+		data = result.get("data") if isinstance(result, dict) and result.get("success") is True else None
+		if not isinstance(data, dict) or data.get("id") != message_id:
+			raise ProviderError("INVALID_STATUS_RESPONSE")
+		if data.get("instance_un") and data["instance_un"] != self.settings.instance_unique_name:
+			raise ProviderError("STATUS_INSTANCE_MISMATCH")
+		status = data.get("status")
+		if not isinstance(status, str) or not re.fullmatch(r"[A-Za-z0-9 _-]{1,80}", status):
+			raise ProviderError("INVALID_STATUS_RESPONSE")
+		return {key: data.get(key) for key in ("status", "ack", "delivered_at", "read_at")}
+
+	def send_media(self, recipient, media, caption, idempotency_key):
+		if self.settings.connection_type != "QR":
+			raise ProviderError("OFFICIAL_TEMPLATE_REQUIRED")
+		endpoint = {"image": "send-image", "voice": "send-voice", "file": "send-file"}.get(media["kind"])
+		if not endpoint:
+			raise ProviderError("MEDIA_FORMAT_UNSUPPORTED")
+		token = self.require_credentials(require_instance=True)
+		data = {"chat_id": recipient}
+		if media["kind"] != "voice":
+			data["caption"] = (caption or "")[:2000]
+		try:
+			response = requests.post(f"{BASE_URL}/{quote(self.settings.instance_unique_name, safe='')}/{endpoint}",
+				headers={"token": token, "Idempotency-Key": idempotency_key, "Accept": "application/json"},
+				data=data, files={"media": (media["filename"], media["data"], media["mimetype"])},
+				timeout=60, allow_redirects=False)
+		except requests.RequestException:
+			raise ProviderError("NETWORK_ERROR", retryable=True) from None
+		if response.status_code != 200:
+			raise ProviderError(f"HTTP_{response.status_code}", retryable=response.status_code == 429 or response.status_code >= 500)
+		try:
+			result = response.json()
+		except ValueError:
+			raise ProviderError("INVALID_RESPONSE", retryable=True) from None
+		message_id = result.get("message_id") if isinstance(result, dict) and result.get("success") is True else None
+		if not isinstance(message_id, str) or not 1 <= len(message_id) <= 140:
+			raise ProviderError("INVALID_RESPONSE", retryable=True)
+		return message_id

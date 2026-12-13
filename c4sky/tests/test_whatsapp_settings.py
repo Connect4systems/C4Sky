@@ -181,6 +181,37 @@ class TestWhatsAppSettings(unittest.TestCase):
 			self.provider.send_text("201119997599", "Test", "WA-123")
 		self.requests.post.assert_not_called()
 
+	def test_status_query_uses_data_wrapper_and_returns_only_receipt_metadata(self):
+		self.requests.get.return_value.json.return_value = {"success": True, "data": {
+			"id": "provider-id-1", "instance_un": "instance_sales", "status": "delivered", "ack": 2,
+			"text": "private message", "delivered_at": "2026-12-13T12:00:00Z"}}
+		result = self.provider.get_message_status("provider-id-1")
+		self.assertEqual(result["status"], "delivered")
+		self.assertNotIn("text", result)
+		self.assertEqual(self.requests.get.call_args.args[0], "https://api.wapilot.net/api/v2/instance_sales/messages/provider-id-1")
+		self.requests.post.assert_not_called()
+
+	def test_status_query_rejects_wrong_message_and_instance(self):
+		for data in ({"id": "other", "status": "sent"},
+			{"id": "provider-id-1", "instance_un": "other", "status": "sent"}):
+			self.requests.get.return_value.json.return_value = {"success": True, "data": data}
+			with self.assertRaises(Exception):
+				self.provider.get_message_status("provider-id-1")
+
+	def test_media_upload_uses_correct_endpoint_and_same_retry_key(self):
+		self.requests.post.return_value.json.return_value = {"success": True, "message_id": "media-id-1"}
+		for kind, mime, extension, endpoint in (("image", "image/jpeg", "jpg", "send-image"),
+			("voice", "audio/ogg", "ogg", "send-voice"), ("file", "application/pdf", "pdf", "send-file")):
+			with self.subTest(kind=kind):
+				media = {"kind": kind, "mimetype": mime, "filename": "reply." + extension, "data": b"test bytes"}
+				self.assertEqual(self.provider.send_media("201006676145", media, "Customer reply", "WA-media"), "media-id-1")
+				call = self.requests.post.call_args
+				self.assertTrue(call.args[0].endswith("/" + endpoint))
+				self.assertEqual(call.kwargs["headers"]["Idempotency-Key"], "WA-media")
+				self.assertEqual(call.kwargs["files"]["media"], ("reply." + extension, b"test bytes", mime))
+				self.assertEqual("caption" in call.kwargs["data"], kind != "voice")
+				self.assertFalse(call.kwargs["allow_redirects"])
+
 	def test_saving_settings_does_not_contact_provider(self):
 		self.settings.default_country_code = "20"
 		self.settings.survey_link_expiry_days = 14
