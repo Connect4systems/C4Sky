@@ -62,6 +62,9 @@ class TestWhatsAppMessaging(unittest.TestCase):
 		self.note = Record(name="NOTE-1", customer="CUST-1", customer_name="Customer", mobile="01012345678", docstatus=1)
 		self.report = Record(name="CSR-1", installation_note="NOTE-1", client_company_name="CUST-1", overall_performance=0.8)
 		self.frappe.request = Record(args={"key": "private-webhook-key"}, content_length=100, get_json=Mock())
+		self.frappe.request.get_data = Mock(side_effect=lambda **kwargs: json.dumps(
+			self.frappe.request.get_json.return_value, ensure_ascii=False
+		).encode("utf-8"))
 		self.callbacks_provider = Mock()
 		self.callbacks_provider.send_text.return_value = "provider-id-1"
 		registry = types.ModuleType("c4sky.whatsapp")
@@ -138,7 +141,7 @@ class TestWhatsAppMessaging(unittest.TestCase):
 			"participant": None, **overrides}
 
 	def assert_webhook_result(self, result, status, reason, payload_format=None):
-		expected = {"status": status, "reason": reason, "handler_version": "3"}
+		expected = {"status": status, "reason": reason, "handler_version": "4"}
 		if payload_format:
 			expected["payload_format"] = payload_format
 		self.assertEqual(result, expected)
@@ -312,6 +315,7 @@ class TestWhatsAppMessaging(unittest.TestCase):
 			with self.assertRaises(PermissionError):
 				self.module.receive_webhook(key="private-webhook-key")
 		self.frappe.request.get_json.assert_not_called()
+		self.frappe.request.get_data.assert_not_called()
 
 	def test_unrelated_messages_outgoing_and_group_events_are_ignored(self):
 		for overrides in ({"fromMe": True}, {"from_me": "true"}, {"chat_id": "123@g.us"},
@@ -389,10 +393,95 @@ class TestWhatsAppMessaging(unittest.TestCase):
 			self.assert_webhook_result(self.module.receive_webhook(), "ignored", reason)
 			self.settings[field] = original
 		self.frappe.request.get_json.assert_not_called()
+		self.frappe.request.get_data.assert_not_called()
+
+	def test_original_json_bytes_take_priority_over_changed_cached_object(self):
+		original = self.flat_webhook(body="اختبار Test 3", fromMe=False)
+		self.prepare_webhook(original)
+		self.frappe.request.get_data.side_effect = None
+		self.frappe.request.get_data.return_value = json.dumps(original, ensure_ascii=False).encode("utf-8")
+		self.frappe.request.get_json.return_value = {"body": "changed cached object"}
+		self.assert_webhook_result(self.module.receive_webhook(), "accepted", "reply_queued")
+		self.frappe.request.get_data.assert_called_once_with(cache=True)
+		self.frappe.request.get_json.assert_not_called()
+		incoming = [log for log in self.logs.values() if log.purpose == "Customer Reply"]
+		self.assertEqual(len(incoming), 1)
+		self.module.send_message(incoming[0].name)
+		self.assertIn("اختبار Test 3", self.callbacks_provider.send_text.call_args.args[1])
+
+	def test_direction_normalizes_explicit_booleans_and_text_without_guessing(self):
+		for value in (False, 0, "false", "False", " FALSE ", "0", " 0 "):
+			with self.subTest(value=value):
+				self.assertIsNotNone(self.module.parse_incoming(self.flat_webhook(fromMe=value), "instance4026"))
+		for value in (True, 1, "true", "True", " TRUE ", "1", " 1 "):
+			with self.subTest(value=value):
+				self.assertEqual(self.module._parse_incoming(self.flat_webhook(fromMe=value), "instance4026")[1], "outgoing_message")
+		for value in (None, "", "no", "unknown", 0.0, [], {}):
+			with self.subTest(value=value):
+				self.assertEqual(self.module._parse_incoming(self.flat_webhook(fromMe=value), "instance4026")[1], "unknown_direction")
+		for key in ("from_me", "is_from_me"):
+			payload = self.flat_webhook(); del payload["fromMe"]
+			payload[key] = " False "
+			self.assertIsNotNone(self.module.parse_incoming(payload, "instance4026"))
+
+	def test_known_wrappers_preserve_metadata_and_match_same_message(self):
+		payload = self.flat_webhook()
+		expected = self.module.parse_incoming(payload, "instance4026")
+		for wrapped in ({"payload": payload}, {"data": payload}, {"data": {"payload": payload}},
+			{"event": "message", "instance_id": "instance4026", "payload": payload},
+			{"data": self.webhook()}):
+			with self.subTest(wrapped=wrapped):
+				event = self.module.parse_incoming(wrapped, "instance4026")
+				self.assertIsNotNone(event)
+				self.assertEqual(event["sender"], expected["sender"])
+
+	def test_wrapped_reply_queues_once_and_forwards_to_shared_number(self):
+		self.prepare_webhook({"event": "message", "instance_id": "instance4026",
+			"data": {"payload": self.flat_webhook(fromMe="False")}})
+		self.assert_webhook_result(self.module.receive_webhook(), "accepted", "reply_queued")
+		self.assert_webhook_result(self.module.receive_webhook(), "ignored", "duplicate_message")
+		incoming = [log for log in self.logs.values() if log.purpose == "Customer Reply"]
+		self.assertEqual(len(incoming), 1)
+		self.module.send_message(incoming[0].name)
+		self.assertEqual(self.callbacks_provider.send_text.call_args.args[0], "201006676145")
+
+	def test_any_wrapper_can_reject_outgoing_group_or_conflicting_metadata(self):
+		payload = self.flat_webhook()
+		cases = (({"fromMe": "True", "data": payload}, "outgoing_message"),
+			({"id": "true_OUT", "data": payload}, "outgoing_message"),
+			({"fromMe": False, "data": self.flat_webhook(fromMe=True)}, "outgoing_message"),
+			({"event": "message.any", "payload": payload}, "unsupported_event"),
+			({"instance_id": "Other", "payload": payload}, "instance_mismatch"),
+			({"data": self.flat_webhook(instance_id="Other")}, "instance_mismatch"),
+			({"from": "123@g.us", "data": payload}, "group_or_broadcast"),
+			({"data": self.flat_webhook(chatId="123@g.us")}, "group_or_broadcast"),
+			({"fromMe": None, "data": payload}, "unknown_direction"),
+			({"data": payload, "payload": payload}, "ambiguous_payload"),
+			({"body": "another message", "payload": payload}, "ambiguous_payload"),
+			({"data": []}, "unsupported_message_shape"))
+		for wrapped, reason in cases:
+			with self.subTest(reason=reason):
+				self.assertEqual(self.module._parse_incoming(wrapped, "instance4026"), (None, reason))
+		for _ in range(6): payload = {"data": payload}
+		self.assertEqual(self.module._parse_incoming(payload, "instance4026"), (None, "envelope_too_deep"))
+
+	def test_raw_body_size_and_invalid_json_do_not_fall_back_to_cached_payload(self):
+		self.frappe.request.get_data.side_effect = None
+		for raw in (b'{"body":"PRIVATE_57"', b'\xff'):
+			with self.subTest(raw=raw):
+				self.frappe.request.get_data.return_value = raw
+				response = self.module.receive_webhook()
+				self.assert_webhook_result(response, "ignored", "invalid_json", "empty_or_non_json")
+				self.assertNotIn("PRIVATE_57", json.dumps(response))
+		self.frappe.request.get_data.return_value = b" " * 65537
+		with self.assertRaisesRegex(ValueError, "too large"):
+			self.module.receive_webhook()
+		self.frappe.request.get_json.assert_not_called()
+		self.assertEqual(self.logs, {})
 
 	def test_webhook_reports_parser_rejection_without_returning_message_data(self):
 		cases = (({"event": "message.any"}, "unsupported_event"),
-			({"instance_id": "Other"}, "instance_mismatch"), ({"message": "bad shape"}, "unsupported_message_shape"),
+			({"instance_id": "Other"}, "instance_mismatch"), ({"message": "bad shape"}, "ambiguous_payload"),
 			({"fromMe": None}, "unknown_direction"), ({"fromMe": True}, "outgoing_message"),
 			({"chatId": "123@g.us"}, "group_or_broadcast"), ({"id": None}, "invalid_message_id"),
 			({"body": None}, "empty_or_nontext_message"), ({"phone": None}, "invalid_sender_phone"))

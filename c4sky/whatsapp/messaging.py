@@ -19,7 +19,7 @@ from c4sky.whatsapp.phone import normalize_mobile
 from c4sky.whatsapp.template import validate_template
 
 LOG = "WhatsApp Message Log"
-WEBHOOK_HANDLER_VERSION = "3"
+WEBHOOK_HANDLER_VERSION = "4"
 INVITE_PURPOSES = ("Survey Invitation", "Test Survey")
 GATES = {"Survey Invitation": "send_on_installation_submit", "Survey Completion": "notify_survey_completion",
 	"Customer Reply": "forward_customer_replies"}
@@ -281,36 +281,78 @@ def parse_incoming(payload, instance):
 	return _parse_incoming(payload, instance)[0]
 
 
+def _direction(value):
+	if isinstance(value, bool):
+		return value
+	if type(value) is int and value in (0, 1):
+		return bool(value)
+	if isinstance(value, str):
+		value = value.strip().lower()
+		if value in ("true", "1"):
+			return True
+		if value in ("false", "0"):
+			return False
+	return None
+
+
 def _parse_incoming(payload, instance):
 	"""Return a fixed diagnostic reason, never include rejected data in responses."""
 	if not isinstance(payload, dict):
 		return None, "unsupported_payload"
-	# Supplied metadata must match; flat QR callbacks omit both fields. Those
-	# callbacks are scoped by the private URL checked in receive_webhook.
-	if "event" in payload and payload["event"] != "message":
-		return None, "unsupported_event"
-	if "instance_id" in payload and payload["instance_id"] != instance:
-		return None, "instance_mismatch"
-	if "message" in payload:
-		message = payload["message"]
-		if not isinstance(message, dict) or payload.get("event") != "message" or payload.get("instance_id") != instance:
+	containers = []
+	message = payload
+	documented = False
+	# Unwrap only known object envelopes; never guess which of two messages to use.
+	for _depth in range(5):
+		if not isinstance(message, dict):
 			return None, "unsupported_message_shape"
-		sender, text = message.get("chat_id"), message.get("text")
+		containers.append(message)
+		if documented:
+			break
+		wrappers = [key for key in ("message", "payload", "data") if key in message]
+		if len(wrappers) > 1 or (wrappers and any(key in message for key in ("phone", "body", "chat_id", "text"))):
+			return None, "ambiguous_payload"
+		if not wrappers:
+			break
+		key = wrappers[0]
+		documented = key == "message"
+		message = message[key]
 	else:
-		message = payload
-		# A flat callback must explicitly identify an inbound message. Its LID is
-		# an opaque chat identifier, never a phone number. Use WaPilot's phone field.
-		sender, text = message.get("phone"), message.get("body")
-	for data in (payload, message):
-		if any(data.get(key) in (True, 1, "true", "1") for key in ("fromMe", "from_me", "is_from_me")):
+		return None, "envelope_too_deep"
+	inbound = False
+	unknown_direction = False
+	for data in containers:
+		# Validate metadata and direction on every envelope, including the leaf.
+		if "event" in data and data["event"] != "message":
+			return None, "unsupported_event"
+		if "instance_id" in data and data["instance_id"] != instance:
+			return None, "instance_mismatch"
+		if isinstance(data.get("id"), str) and data["id"].startswith("true_"):
 			return None, "outgoing_message"
+		for key in ("fromMe", "from_me", "is_from_me"):
+			if key not in data:
+				continue
+			direction = _direction(data[key])
+			if direction is True:
+				return None, "outgoing_message"
+			inbound = inbound or direction is False
+			unknown_direction = unknown_direction or direction is None
 		for key in ("from", "to", "chatId", "chat_id"):
 			chat = data.get(key)
 			if isinstance(chat, str) and chat.endswith(("@g.us", "@broadcast", "@newsletter")):
 				return None, "group_or_broadcast"
 		if data.get("participant"):
 			return None, "group_or_broadcast"
-	if "message" not in payload and message.get("fromMe") not in (False, 0, "false", "0"):
+	if documented:
+		if not any(data.get("event") == "message" for data in containers[:-1]) or not any(
+			data.get("instance_id") == instance for data in containers[:-1]
+		):
+			return None, "unsupported_message_shape"
+		sender, text = message.get("chat_id"), message.get("text")
+	else:
+		# A LID is never a phone number; only the separate phone field is used.
+		sender, text = message.get("phone"), message.get("body")
+	if unknown_direction or (not documented and not inbound):
 		return None, "unknown_direction"
 	message_id = message.get("id")
 	if not isinstance(message_id, str) or not 1 <= len(message_id) <= 255:
@@ -324,6 +366,20 @@ def _parse_incoming(payload, instance):
 	except ValueError:
 		return None, "invalid_sender_phone"
 	return {"id": message_id, "sender": sender, "text": text[:3000]}, None
+
+
+def _read_webhook_payload():
+	# Read the cached ORIGINAL bytes, not an already-decoded/mutated JSON object.
+	# Frappe may have parsed the body earlier; get_data(cache=True) reuses its bytes.
+	raw = frappe.request.get_data(cache=True)
+	if len(raw) > 65536:
+		frappe.throw(_("Webhook payload is too large."))
+	if not raw:
+		return None, None
+	try:
+		return json.loads(raw), None
+	except (ValueError, UnicodeError, RecursionError):
+		return None, "invalid_json"
 
 
 def _webhook_result(status, reason, payload_format=None):
@@ -362,7 +418,9 @@ def receive_webhook(key=None, **kwargs):
 		return _webhook_result("ignored", "provider_mismatch")
 	if (frappe.request.content_length or 0) > 65536:
 		frappe.throw(_("Webhook payload is too large."))
-	payload = frappe.request.get_json(silent=True)
+	payload, read_error = _read_webhook_payload()
+	if read_error:
+		return _webhook_result("ignored", read_error, _payload_format(payload))
 	event, reason = _parse_incoming(payload, settings.instance_unique_name)
 	if not event:
 		return _webhook_result("ignored", reason, _payload_format(payload))
