@@ -19,8 +19,11 @@ Python hooks are loaded. The site must be reachable by customers over HTTPS.
    including its `#token=...` fragment. This does not send a WhatsApp message.
 3. Open the link in a private browser window without logging in. Confirm the
    customer and Installation Note shown are correct.
-4. Fill in all seven ratings, the defects question, and the future-service
-   question. Name, department, improvement suggestions and comments are optional.
+4. Choose 1–5 stars for each of the seven ratings, then answer the defects and
+   future-service questions. Improvement suggestions and comments are optional.
+   Unanswered ratings are highlighted on submit. The customer form does not ask
+   for Completed By or Department; existing report fields and historic values
+   are preserved.
 5. Submit once and confirm the thank-you message. Reopen the link: it should show
    that feedback has already been received, without displaying the answers.
 6. Back on the Installation Note, select **Customer Feedback → View Customer

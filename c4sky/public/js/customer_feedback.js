@@ -9,6 +9,7 @@ frappe.ready(async () => {
 	const token = new URLSearchParams(window.location.hash.slice(1)).get("token") || "";
 	const method = "c4sky.customer_survey";
 	let ratings = [];
+	const rating_controls = [];
 	let busy = false;
 
 	function show_status(state) {
@@ -27,9 +28,29 @@ frappe.ready(async () => {
 		select.appendChild(option);
 	}
 
+	function set_rating_error(control, missing) {
+		control.group.classList.toggle("has-error", missing);
+		control.group.setAttribute("aria-invalid", String(missing));
+		control.error.hidden = !missing;
+	}
+
+	function validate_ratings() {
+		let first_missing;
+		for (const control of rating_controls) {
+			const missing = !control.inputs.some((input) => input.checked);
+			set_rating_error(control, missing);
+			if (missing && !first_missing) first_missing = control;
+		}
+		if (!first_missing) return true;
+		status.textContent = __("Please rate the highlighted questions.");
+		first_missing.group.scrollIntoView({ block: "center" });
+		first_missing.inputs[0].focus({ preventScroll: true });
+		return false;
+	}
+
 	form.addEventListener("submit", async (event) => {
 		event.preventDefault();
-		if (busy || !form.reportValidity()) return;
+		if (busy || !validate_ratings() || !form.reportValidity()) return;
 		busy = true;
 		button.disabled = true;
 		status.textContent = __("Saving your feedback...");
@@ -64,19 +85,49 @@ frappe.ready(async () => {
 		ratings = survey.ratings;
 		const wrapper = root.querySelector("#survey-ratings");
 		for (const row of ratings) {
-			const group = document.createElement("div");
-			group.className = "form-group";
-			const label = document.createElement("label");
-			label.htmlFor = `survey-${row.fieldname}`;
-			label.textContent = row.label;
-			const select = document.createElement("select");
-			select.className = "form-control";
-			select.id = label.htmlFor;
-			select.name = row.fieldname;
-			select.required = true;
-			add_option(select, "", __("Select a rating"));
-			for (let value = 1; value <= 5; value++) add_option(select, String(value), String(value));
-			group.append(label, select);
+			const group = document.createElement("fieldset");
+			group.className = "survey-rating";
+			const legend = document.createElement("legend");
+			legend.textContent = row.label;
+			const stars = document.createElement("div");
+			stars.className = "survey-stars";
+			const error = document.createElement("p");
+			error.id = `survey-${row.fieldname}-error`;
+			error.className = "survey-rating-error";
+			error.textContent = __("Please select a star rating.");
+			error.hidden = true;
+			error.setAttribute("role", "alert");
+			const control = { group, error, inputs: [], labels: [] };
+			for (let value = 1; value <= 5; value++) {
+				const choice = document.createElement("span");
+				choice.className = "survey-star-choice";
+				const input = document.createElement("input");
+				input.type = "radio";
+				input.className = "survey-star-input";
+				input.id = `survey-${row.fieldname}-${value}`;
+				input.name = row.fieldname;
+				input.value = String(value);
+				input.required = true;
+				input.setAttribute("aria-label", __("{0} out of 5 stars", [value]));
+				input.setAttribute("aria-describedby", error.id);
+				const label = document.createElement("label");
+				label.className = "survey-star-label";
+				label.htmlFor = input.id;
+				label.setAttribute("aria-hidden", "true");
+				label.textContent = "★";
+				input.addEventListener("change", () => {
+					const selected = Number(control.inputs.find((item) => item.checked)?.value || 0);
+					control.labels.forEach((item, index) => item.classList.toggle("is-selected", index < selected));
+					set_rating_error(control, false);
+					if (rating_controls.every((item) => item.error.hidden)) status.textContent = "";
+				});
+				control.inputs.push(input);
+				control.labels.push(label);
+				choice.append(input, label);
+				stars.appendChild(choice);
+			}
+			rating_controls.push(control);
+			group.append(legend, stars, error);
 			wrapper.appendChild(group);
 		}
 		const defects = root.querySelector("#survey-defects");
