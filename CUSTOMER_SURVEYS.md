@@ -18,12 +18,15 @@ Python hooks are loaded. The site must be reachable by customers over HTTPS.
 2. Select **Customer Feedback → Create Survey Link**. Copy the complete link,
    including its `#token=...` fragment. This does not send a WhatsApp message.
 3. Open the link in a private browser window without logging in. Confirm the
-   customer and Installation Note shown are correct.
+   customer and Installation Note shown are correct. Arabic is selected by
+   default. Switch to English and back using **العربية | English**.
 4. Choose 1–5 stars for each of the seven ratings, then answer the defects and
    future-service questions. Improvement suggestions and comments are optional.
    Unanswered ratings are highlighted on submit. The customer form does not ask
    for Completed By or Department; existing report fields and historic values
    are preserved.
+   Switch language after entering answers: stars, selections and typed text must
+   stay unchanged. Arabic reads right-to-left; English reads left-to-right.
 5. Submit once and confirm the thank-you message. Reopen the link: it should show
    that feedback has already been received, without displaying the answers.
 6. Back on the Installation Note, select **Customer Feedback → View Customer
@@ -36,8 +39,16 @@ This test records a real response against the selected test note. Completed
 invitations cannot be regenerated through the UI, so use a separate test note
 for another complete run.
 
+Language and star-control updates require only the updated files, an asset build,
+and cache clearing; no new database migration is required if Step 2 is already
+installed. Refresh the browser with Ctrl + Shift + R after deployment.
+
 ## Behavior
 
+- Both languages translate questions, choice labels, star descriptions, page
+  status and form validation messages. Stored choice values remain the same in
+  either language. The switch is local to this page and does not change the ERP
+  account language or make additional API requests.
 - One invitation record per Installation Note; one completed response per invitation.
 - An active link is reused when Create Survey Link is clicked again. An unused
   expired link is replaced, invalidating the previous token. The default expiry

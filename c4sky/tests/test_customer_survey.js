@@ -7,6 +7,7 @@ const vm = require("node:vm");
 class Element {
 	constructor() {
 		this.children = []; this.events = {}; this.hidden = false; this.textContent = "";
+		this.value = "";
 		this.attributes = {};
 		this.classList = {
 			toggle: (name, enabled) => {
@@ -21,6 +22,7 @@ class Element {
 	append(...children) { this.children.push(...children); }
 	addEventListener(name, handler) { this.events[name] = handler; }
 	setAttribute(name, value) { this.attributes[name] = value; }
+	getAttribute(name) { return this.attributes[name]; }
 	focus() { this.focused = true; }
 	scrollIntoView() { this.scrolled = true; }
 	reportValidity() { return this.valid !== false; }
@@ -36,11 +38,42 @@ function choose_stars(environment, value, question = 0) {
 	choices[value - 1].children[0].events.change();
 }
 
+function switch_language(environment, language) {
+	environment.elements[`survey-language-${language}`].events.click();
+}
+
 async function environment({ token = "a".repeat(43), state = "open", failure = false, questions = 1 } = {}) {
 	const elements = Object.fromEntries([
 		"survey-form", "survey-status", "survey-submit", "survey-reference", "survey-ratings", "survey-defects",
+		"survey-language-ar", "survey-language-en", "survey-future", "survey-defects-error", "survey-future-error",
+		"survey-improve", "survey-comments",
 	].map((name) => [name, new Element()]));
 	elements["survey-form"].hidden = true;
+	for (const name of ["defects", "future"]) {
+		elements[`survey-${name}-error`].hidden = true;
+		elements[`survey-${name}-error`].setAttribute("data-survey-text", "required_answer");
+	}
+	elements["survey-defects"].value = "Apparently, defect-free";
+	elements["survey-future"].value = "Yes";
+	for (const [value, key] of [["", "select_answer"], ["Yes", "yes"], ["No", "no"]]) {
+		const option = new Element(); option.value = value;
+		option.setAttribute("data-survey-text", key);
+		elements["survey-future"].appendChild(option);
+	}
+	const static_nodes = ["title", "intro", "rating_hint", "defects_question", "future_question", "improve_question",
+		"comments_question", "privacy"].map((key) => {
+		const node = new Element(); node.setAttribute("data-survey-text", key); return node;
+	});
+	elements["survey-submit"].setAttribute("data-survey-text", "submit");
+	const root = new Element();
+	root.children = [...Object.values(elements), ...static_nodes];
+	root.querySelector = (selector) => elements[selector.slice(1)];
+	root.querySelectorAll = () => {
+		const visit = (node) => [
+			...(node.getAttribute("data-survey-text") ? [node] : []), ...node.children.flatMap(visit),
+		];
+		return visit(root);
+	};
 	const calls = [];
 	let ready;
 	const context = {
@@ -49,7 +82,10 @@ async function environment({ token = "a".repeat(43), state = "open", failure = f
 		URLSearchParams,
 		FormData: class {
 			entries() {
-				const answers = { defects: "Apparently, defect-free", select_1: "Yes" };
+				const answers = {
+					defects: elements["survey-defects"].value, select_1: elements["survey-future"].value,
+					improve_our_performance: elements["survey-improve"].value, comments: elements["survey-comments"].value,
+				};
 				for (const group of elements["survey-ratings"].children) {
 					for (const choice of group.children[1].children) {
 						const input = choice.children[0];
@@ -60,7 +96,7 @@ async function environment({ token = "a".repeat(43), state = "open", failure = f
 			}
 		},
 		document: {
-			getElementById: () => ({ querySelector: (selector) => elements[selector.slice(1)] }),
+			getElementById: () => root,
 			createElement: () => new Element(),
 		},
 		frappe: {
@@ -73,15 +109,20 @@ async function environment({ token = "a".repeat(43), state = "open", failure = f
 					ratings: [
 						{fieldname: "overall_performance", label: "Overall performance"},
 						...(questions > 1 ? [{fieldname: "communication", label: "Communication"}] : []),
+						...(questions > 2 ? [
+							{fieldname: "safety_standard"}, {fieldname: "staff_performance"},
+							{fieldname: "various_handling"}, {fieldname: "flexible_attitude"}, {fieldname: "no_confrontation"},
+						] : []),
 					],
-					defects: ["Apparently, defect-free"],
+					defects: ["Totally defective", "Major defects with a major impact on client", "Some defects & some impact on client",
+						"A few defects & no significant impact on the client", "Apparently, defect-free"],
 				} : { status: "completed" } };
 			},
 		},
 	};
 	vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../public/js/customer_feedback.js"), "utf8"), context);
 	await ready;
-	return { elements, calls, context };
+	return { elements, calls, context, root };
 }
 
 async function main() {
@@ -92,7 +133,9 @@ async function main() {
 	assert.equal(invalid.calls.length, 0);
 
 	const open = await environment();
+	switch_language(open, "en");
 	assert.equal(open.calls[0].type, "POST");
+	assert.equal(open.calls[0].silent, true);
 	assert.equal(open.elements["survey-form"].hidden, false);
 	assert.equal(open.elements["survey-ratings"].children.length, 1);
 	assert.equal(open.elements["survey-reference"].textContent, "<script>customer</script> — NOTE-1");
@@ -118,6 +161,7 @@ async function main() {
 	assert.match(open.elements["survey-status"].textContent, /Thank you/);
 
 	const unanswered = await environment({ questions: 2 });
+	switch_language(unanswered, "en");
 	const unanswered_form = unanswered.elements["survey-form"];
 	await unanswered_form.events.submit({preventDefault() {}});
 	assert.equal(unanswered.calls.length, 1, "Missing ratings must not be sent to the API");
@@ -135,10 +179,11 @@ async function main() {
 	assert.equal(unanswered.calls.length, 1, "Every question needs a rating");
 	choose_stars(unanswered, 3, 1);
 	assert.equal(unanswered.elements["survey-status"].textContent, "");
-	unanswered_form.valid = false;
+	unanswered.elements["survey-future"].value = "";
 	await unanswered_form.events.submit({preventDefault() {}});
-	assert.equal(unanswered.calls.length, 1, "Remaining required answers must pass browser validation");
-	unanswered_form.valid = true;
+	assert.equal(unanswered.calls.length, 1, "Remaining required answers must pass translated validation");
+	assert.equal(unanswered.elements["survey-future-error"].hidden, false);
+	unanswered.elements["survey-future"].value = "Yes";
 	await unanswered_form.events.submit({preventDefault() {}});
 	assert.equal(JSON.parse(unanswered.calls[1].args.answers).communication, 3);
 
@@ -149,10 +194,12 @@ async function main() {
 		assert.equal(closed.elements["survey-reference"].textContent, "");
 	}
 	const failed = await environment({ failure: true });
+	switch_language(failed, "en");
 	assert.equal(failed.elements["survey-form"].hidden, true);
 	assert.match(failed.elements["survey-status"].textContent, /unavailable/);
 
 	const retry = await environment();
+	switch_language(retry, "en");
 	choose_stars(retry, 4);
 	retry.context.frappe.call = async () => { throw new Error("Network error"); };
 	await retry.elements["survey-form"].events.submit({preventDefault() {}});
@@ -173,6 +220,80 @@ async function main() {
 	assert.equal(attempts, 1);
 	finish({ message: { status: "completed" } });
 	await first;
+
+	const bilingual = await environment({ questions: 2 });
+	assert.equal(bilingual.root.attributes.lang, "ar");
+	assert.equal(bilingual.root.attributes.dir, "rtl");
+	assert.equal(bilingual.elements["survey-language-ar"].attributes["aria-pressed"], "true");
+	assert.equal(bilingual.elements["survey-submit"].textContent, "إرسال التقييم");
+	assert.equal(bilingual.elements["survey-ratings"].children[0].children[0].textContent, "الأداء العام");
+	assert.match(star_choices(bilingual)[0].children[0].attributes["aria-label"], /نجوم/);
+	choose_stars(bilingual, 3);
+	bilingual.elements["survey-comments"].value = "خدمة ممتازة / Great service";
+	bilingual.elements["survey-improve"].value = "Please call before arrival";
+	bilingual.elements["survey-future"].value = "No";
+	bilingual.elements["survey-defects"].value = "Some defects & some impact on client";
+	const field_identity = star_choices(bilingual)[2].children[0];
+	const arabic_options = bilingual.elements["survey-defects"].children.map((node) => node.textContent);
+	assert.ok(arabic_options.every((label) => /[\u0600-\u06ff]/.test(label)));
+	switch_language(bilingual, "en");
+	assert.equal(bilingual.root.attributes.dir, "ltr");
+	assert.equal(bilingual.context.document.title, "Customer Satisfaction Survey");
+	assert.equal(bilingual.elements["survey-submit"].textContent, "Submit Feedback");
+	assert.equal(bilingual.elements["survey-ratings"].children[0].children[0].textContent, "Overall performance");
+	assert.equal(star_choices(bilingual)[2].children[0], field_identity, "Changing language must not rebuild inputs");
+	assert.equal(field_identity.checked, true);
+	assert.equal(field_identity.attributes["aria-label"], "3 out of 5 stars");
+	assert.equal(bilingual.elements["survey-comments"].value, "خدمة ممتازة / Great service");
+	assert.equal(bilingual.elements["survey-improve"].value, "Please call before arrival");
+	assert.equal(bilingual.elements["survey-future"].value, "No");
+	assert.equal(bilingual.elements["survey-defects"].value, "Some defects & some impact on client");
+	assert.equal(bilingual.calls.length, 1, "Changing language must not make API requests");
+	await bilingual.elements["survey-form"].events.submit({preventDefault() {}});
+	switch_language(bilingual, "ar");
+	assert.match(bilingual.elements["survey-status"].textContent, /يرجى/);
+	assert.match(bilingual.elements["survey-ratings"].children[1].children[2].textContent, /النجوم/);
+	choose_stars(bilingual, 4, 1);
+	bilingual.elements["survey-future"].value = "";
+	await bilingual.elements["survey-form"].events.submit({preventDefault() {}});
+	assert.equal(bilingual.elements["survey-future-error"].hidden, false);
+	assert.match(bilingual.elements["survey-future-error"].textContent, /يرجى/);
+	switch_language(bilingual, "en");
+	assert.equal(bilingual.elements["survey-future-error"].textContent, "Please select an answer.");
+	bilingual.elements["survey-future"].value = "No";
+	bilingual.elements["survey-future"].events.change();
+	bilingual.elements["survey-comments"].value = "x".repeat(2001);
+	await bilingual.elements["survey-form"].events.submit({preventDefault() {}});
+	assert.match(bilingual.elements["survey-status"].textContent, /2,000/);
+	bilingual.elements["survey-comments"].value = "خدمة ممتازة / Great service";
+	switch_language(bilingual, "ar");
+	await bilingual.elements["survey-form"].events.submit({preventDefault() {}});
+	const bilingual_payload = JSON.parse(bilingual.calls[1].args.answers);
+	assert.equal(bilingual_payload.overall_performance, 3);
+	assert.equal(bilingual_payload.communication, 4);
+	assert.equal(bilingual_payload.select_1, "No");
+	assert.equal(bilingual_payload.defects, "Some defects & some impact on client");
+	assert.equal(bilingual_payload.comments, "خدمة ممتازة / Great service");
+	assert.match(bilingual.elements["survey-status"].textContent, /تم استلام/);
+	switch_language(bilingual, "en");
+	assert.match(bilingual.elements["survey-status"].textContent, /Thank you/);
+	assert.equal(bilingual.elements["survey-form"].hidden, true);
+	for (const state of ["completed", "expired"]) {
+		const closed = await environment({ state });
+		assert.match(closed.elements["survey-status"].textContent, /[\u0600-\u06ff]/);
+		switch_language(closed, "en");
+		assert.match(closed.elements["survey-status"].textContent, state === "completed" ? /Thank you/ : /expired/);
+	}
+	switch_language(noToken, "en");
+	assert.match(noToken.elements["survey-status"].textContent, /private survey link/);
+	const all_questions = await environment({ questions: 7 });
+	for (const node of all_questions.root.querySelectorAll("[data-survey-text]")) {
+		assert.match(node.textContent, /[\u0600-\u06ff]/, `Missing Arabic translation: ${node.getAttribute("data-survey-text")}`);
+	}
+	switch_language(all_questions, "en");
+	for (const node of all_questions.root.querySelectorAll("[data-survey-text]")) {
+		assert.ok(node.textContent && node.textContent !== node.getAttribute("data-survey-text"), "English text must not show raw keys");
+	}
 	const template = fs.readFileSync(path.join(__dirname, "../www/customer-feedback.html"), "utf8");
 	assert.ok(!template.includes('name="completed_by"'));
 	assert.ok(!template.includes('name="department"'));

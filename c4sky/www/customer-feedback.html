@@ -7,50 +7,60 @@
 
 {% block style %}
 <style>
+  #customer-survey { text-align: start; }
+  #customer-survey .survey-language { display: flex; gap: 8px; margin-bottom: 20px; }
+  #customer-survey .survey-language button[aria-pressed="true"] { background: #1f4e79; border-color: #1f4e79; color: #fff; }
   #customer-survey .survey-rating { border: 1px solid transparent; border-radius: 8px; padding: 12px; margin: 0 0 12px; min-width: 0; }
   #customer-survey .survey-rating legend { float: none; width: auto; margin: 0 0 6px; font-size: 1rem; }
-  #customer-survey .survey-stars { display: flex; gap: 4px; direction: ltr; width: fit-content; }
+  #customer-survey .survey-stars { display: flex; gap: 4px; width: fit-content; }
   #customer-survey .survey-star-choice { position: relative; }
   #customer-survey .survey-star-input { position: absolute; width: 1px; height: 1px; opacity: 0; }
   #customer-survey .survey-star-label { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: 0; border-radius: 6px; color: #858585; font-size: 2rem; line-height: 1; cursor: pointer; }
   #customer-survey .survey-star-label.is-selected { color: #b77900; }
   #customer-survey .survey-star-input:focus-visible + .survey-star-label { outline: 2px solid #2563eb; outline-offset: 2px; }
   #customer-survey .survey-rating.has-error { border-color: #b42318; }
-  #customer-survey .survey-rating-error { color: #b42318; margin: 4px 0 0; }
+  #customer-survey .survey-rating-error, #customer-survey .survey-answer-error { color: #b42318; margin: 4px 0 0; }
+  #customer-survey select[aria-invalid="true"] { border-color: #b42318; }
 </style>
 {% endblock %}
 
 {% block page_content %}
-<section id="customer-survey" style="max-width: 720px; margin: 2rem auto;">
-  <h1>{{ _("Customer Satisfaction Survey") }}</h1>
-  <p>{{ _("استبيان رضا العميل — شكراً لمساعدتنا على تحسين خدمتنا.") }}</p>
-  <p id="survey-status" role="status" aria-live="polite">{{ _("Loading survey...") }}</p>
+<section id="customer-survey" lang="ar" dir="rtl" style="max-width: 720px; margin: 2rem auto;">
+  <div class="survey-language" role="group" aria-label="اللغة / Language">
+    <button id="survey-language-ar" type="button" class="btn btn-default" lang="ar" aria-pressed="true">العربية</button>
+    <button id="survey-language-en" type="button" class="btn btn-default" lang="en" aria-pressed="false">English</button>
+  </div>
+  <h1 data-survey-text="title">استبيان رضا العميل</h1>
+  <p data-survey-text="intro">شكراً لمساعدتنا على تحسين خدمتنا.</p>
+  <p id="survey-status" role="status" aria-live="polite">جارٍ تحميل الاستبيان...</p>
   <form id="survey-form" hidden novalidate>
-    <p id="survey-reference"></p>
-    <p>{{ _("Rate each item from 1 (poor) to 5 (excellent).") }}</p>
+    <p id="survey-reference" dir="auto"></p>
+    <p data-survey-text="rating_hint">قيّم كل بند من نجمة واحدة (ضعيف) إلى خمس نجوم (ممتاز).</p>
     <div id="survey-ratings"></div>
     <div class="form-group">
-      <label for="survey-defects">{{ _("At handover, what was the condition of the work regarding defects?") }}</label>
-      <select id="survey-defects" name="defects" class="form-control" required></select>
+      <label for="survey-defects" data-survey-text="defects_question">عند التسليم، ما حالة الأعمال من حيث وجود عيوب؟</label>
+      <select id="survey-defects" name="defects" class="form-control" aria-describedby="survey-defects-error" required></select>
+      <p id="survey-defects-error" class="survey-answer-error" data-survey-text="required_answer" role="alert" hidden>يرجى اختيار إجابة.</p>
     </div>
     <div class="form-group">
-      <label for="survey-future">{{ _("Would you like to use our services again?") }}</label>
-      <select id="survey-future" name="select_1" class="form-control" required>
-        <option value="">{{ _("Select an answer") }}</option>
-        <option value="Yes">{{ _("Yes") }}</option>
-        <option value="No">{{ _("No") }}</option>
+      <label for="survey-future" data-survey-text="future_question">هل ترغب في الاستعانة بخدماتنا مرة أخرى؟</label>
+      <select id="survey-future" name="select_1" class="form-control" aria-describedby="survey-future-error" required>
+        <option value="" data-survey-text="select_answer">اختر إجابة</option>
+        <option value="Yes" data-survey-text="yes">نعم</option>
+        <option value="No" data-survey-text="no">لا</option>
       </select>
+      <p id="survey-future-error" class="survey-answer-error" data-survey-text="required_answer" role="alert" hidden>يرجى اختيار إجابة.</p>
     </div>
     <div class="form-group">
-      <label for="survey-improve">{{ _("How can we improve our performance?") }}</label>
-      <textarea id="survey-improve" name="improve_our_performance" class="form-control" maxlength="2000" rows="3"></textarea>
+      <label for="survey-improve" data-survey-text="improve_question">كيف يمكننا تحسين أدائنا؟</label>
+      <textarea id="survey-improve" name="improve_our_performance" class="form-control" dir="auto" maxlength="2000" rows="3"></textarea>
     </div>
     <div class="form-group">
-      <label for="survey-comments">{{ _("Other comments") }}</label>
-      <textarea id="survey-comments" name="comments" class="form-control" maxlength="2000" rows="3"></textarea>
+      <label for="survey-comments" data-survey-text="comments_question">هل لديك أي ملاحظات أخرى؟</label>
+      <textarea id="survey-comments" name="comments" class="form-control" dir="auto" maxlength="2000" rows="3"></textarea>
     </div>
-    <p>{{ _("This private invitation accepts one response. Please do not share the link.") }}</p>
-    <button id="survey-submit" class="btn btn-primary" type="submit">{{ _("Submit Feedback") }}</button>
+    <p data-survey-text="privacy">يُسمح بإرسال إجابة واحدة عبر هذا الرابط الخاص. يرجى عدم مشاركته.</p>
+    <button id="survey-submit" data-survey-text="submit" class="btn btn-primary" type="submit">إرسال التقييم</button>
   </form>
 </section>
 {% endblock %}
