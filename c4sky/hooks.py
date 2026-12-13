@@ -248,6 +248,9 @@ app_license = "mit"
 # Installation Note automatic creation.
 required_apps = ["erpnext", "hrms"]
 doc_events = {
+    "Customer Satisfaction Report": {
+        "before_insert": "c4sky.customer_survey.protect_report_insert",
+    },
     "Sales Order": {"on_submit": "c4sky.installation.on_sales_order_submit"},
     "Installation Note": {
         "before_validate": "c4sky.installation.prepare_order_type_items",

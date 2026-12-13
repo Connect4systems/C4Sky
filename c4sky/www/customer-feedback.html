@@ -1,0 +1,53 @@
+{% extends "templates/web.html" %}
+
+{% block head_include %}
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+{% endblock %}
+
+{% block page_content %}
+<section id="customer-survey" style="max-width: 720px; margin: 2rem auto;">
+  <h1>{{ _("Customer Satisfaction Survey") }}</h1>
+  <p>{{ _("استبيان رضا العميل — شكراً لمساعدتنا على تحسين خدمتنا.") }}</p>
+  <p id="survey-status" role="status" aria-live="polite">{{ _("Loading survey...") }}</p>
+  <form id="survey-form" hidden>
+    <p id="survey-reference"></p>
+    <p>{{ _("Rate each item from 1 (poor) to 5 (excellent).") }}</p>
+    <div id="survey-ratings"></div>
+    <div class="form-group">
+      <label for="survey-completed-by">{{ _("Completed By") }}</label>
+      <input id="survey-completed-by" name="completed_by" class="form-control" maxlength="140" autocomplete="name">
+    </div>
+    <div class="form-group">
+      <label for="survey-department">{{ _("Department") }}</label>
+      <input id="survey-department" name="department" class="form-control" maxlength="140">
+    </div>
+    <div class="form-group">
+      <label for="survey-defects">{{ _("At handover, what was the condition of the work regarding defects?") }}</label>
+      <select id="survey-defects" name="defects" class="form-control" required></select>
+    </div>
+    <div class="form-group">
+      <label for="survey-future">{{ _("Would you like to use our services again?") }}</label>
+      <select id="survey-future" name="select_1" class="form-control" required>
+        <option value="">{{ _("Select an answer") }}</option>
+        <option value="Yes">{{ _("Yes") }}</option>
+        <option value="No">{{ _("No") }}</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="survey-improve">{{ _("How can we improve our performance?") }}</label>
+      <textarea id="survey-improve" name="improve_our_performance" class="form-control" maxlength="2000" rows="3"></textarea>
+    </div>
+    <div class="form-group">
+      <label for="survey-comments">{{ _("Other comments") }}</label>
+      <textarea id="survey-comments" name="comments" class="form-control" maxlength="2000" rows="3"></textarea>
+    </div>
+    <p>{{ _("This private invitation accepts one response. Please do not share the link.") }}</p>
+    <button id="survey-submit" class="btn btn-primary" type="submit">{{ _("Submit Feedback") }}</button>
+  </form>
+</section>
+{% endblock %}
+
+{% block script %}
+<script src="/assets/c4sky/js/customer_feedback.js"></script>
+{% endblock %}

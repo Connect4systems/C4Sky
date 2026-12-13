@@ -39,12 +39,12 @@ sending remains locked off on both the form and server. No test-message button i
 implemented yet. Message templates here are application text; an Official
 connection may need a separately approved provider template.
 
-## Next step proposal (requires approval)
+## Survey step
 
-Add expiring invitation tokens tied to an Installation Note, a customer form that
-resolves its customer and Installation Note on the server, and duplicate-response
-protection. Then separately approve background sending after successful submit,
-outbound message tracking, and viewing results from the Installation Note.
+Step 2 implements expiring invitation tokens, a customer form that resolves its
+source on the server, duplicate-response protection, and manager access to results.
+See [CUSTOMER_SURVEYS.md](CUSTOMER_SURVEYS.md) for setup and a manual acceptance check.
+Background WhatsApp sending and outbound message tracking still require approval.
 
 For WaPilot sends, reuse a stable `Idempotency-Key` on retries and persist the
 returned `message_id`. API acceptance means queued, not delivered. The supplied

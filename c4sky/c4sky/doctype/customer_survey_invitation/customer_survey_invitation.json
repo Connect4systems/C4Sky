@@ -1,0 +1,18 @@
+{
+ "doctype": "DocType",
+ "name": "Customer Survey Invitation",
+ "module": "C4Sky",
+ "autoname": "hash",
+ "engine": "InnoDB",
+ "field_order": ["installation_note", "customer", "token_hash", "encrypted_token", "expires_at", "response", "responded_at"],
+ "fields": [
+  {"fieldname": "installation_note", "label": "Installation Note", "fieldtype": "Link", "options": "Installation Note", "reqd": 1, "unique": 1, "in_list_view": 1, "read_only": 1},
+  {"fieldname": "customer", "label": "Customer", "fieldtype": "Link", "options": "Customer", "reqd": 1, "read_only": 1},
+  {"fieldname": "token_hash", "label": "Token Hash", "fieldtype": "Data", "reqd": 1, "unique": 1, "hidden": 1, "read_only": 1},
+  {"fieldname": "encrypted_token", "label": "Encrypted Token", "fieldtype": "Long Text", "hidden": 1, "read_only": 1},
+  {"fieldname": "expires_at", "label": "Expires At", "fieldtype": "Datetime", "reqd": 1, "read_only": 1, "in_list_view": 1},
+  {"fieldname": "response", "label": "Customer Satisfaction Report", "fieldtype": "Link", "options": "Customer Satisfaction Report", "read_only": 1, "in_list_view": 1},
+  {"fieldname": "responded_at", "label": "Responded At", "fieldtype": "Datetime", "read_only": 1}
+ ],
+ "permissions": [{"role": "System Manager", "read": 1}]
+}
